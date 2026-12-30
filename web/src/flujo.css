@@ -465,7 +465,7 @@
   font-weight: 700;
   line-height: 1.4;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition: border-color 150ms ease;
 }
 
 .panel .flujo .fc-boton:hover:not(:disabled) {

@@ -674,8 +674,51 @@ function RegistrarMovimiento({ ejecutar, ocupado, avisar }) {
   );
 }
 
+/** Las ventas según por dónde entró el dinero. Una venta mixta queda en cada grupo solo con su parte. */
+function ventasPorMedio(ventas) {
+  const partes = ventas.flatMap(m => (m.pagos.length ? m.pagos : [{ metodo: m.metodo, monto: m.monto }]).map(p => ({
+    ...m,
+    clave: `${m.clave}-${p.metodo}`,
+    metodo: p.metodo,
+    titulo: m.detalle,
+    mesa: m.detalle,
+    detalle: m.metodo === 'Mixto' ? `Mixto: parte de ${importe(m.monto + (m.propina || 0))}` : 'Pago completo',
+    parte: p.monto,
+    mixto: m.metodo === 'Mixto',
+  })));
+  return ['Efectivo', 'Transferencia', 'Tarjeta']
+    .map(metodo => {
+      const lista = partes.filter(p => p.metodo === metodo);
+      return { metodo, lista, total: lista.reduce((suma, p) => suma + p.parte, 0) };
+    })
+    .filter(g => g.metodo !== 'Tarjeta' || g.lista.length);
+}
+
+function VentasPorMedio({ ventas }) {
+  return (
+    <div className="fc-medios-ventas">
+      {ventasPorMedio(ventas).map(({ metodo, lista, total }) => {
+        const Icono = ICONOS_PAGO[metodo] || ReceiptText;
+        return (
+          <section key={metodo} className={`fc-medio-ventas fc-medio-${metodo.toLowerCase()}`} aria-label={`Ventas en ${metodo.toLowerCase()}`}>
+            <header>
+              <Icono size={20} aria-hidden="true" />
+              <h3>{metodo}</h3>
+              <strong>{importe(total)}</strong>
+            </header>
+            {lista.length
+              ? <ul className="fc-lista-movimientos">{lista.map(m => <Movimiento key={m.clave} movimiento={m} />)}</ul>
+              : <p className="fc-ayuda">Nada por {metodo.toLowerCase()} todavía.</p>}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 function Movimiento({ movimiento: m }) {
   const venta = m.tipo === 'venta';
+  const porParte = m.parte != null;
   const gasto = m.tipo === 'gasto';
   const Icono = venta
     ? ICONOS_PAGO[m.metodo] || ReceiptText
@@ -707,10 +750,13 @@ function Movimiento({ movimiento: m }) {
 
       <div className="fc-mov-importe">
         <strong className={gasto ? 'fc-negativo' : 'fc-positivo'}>
-          {gasto ? '−' : '+'}{pesos(Math.abs(m.monto))}
+          {gasto ? '−' : '+'}{pesos(Math.abs(porParte ? m.parte : m.monto))}
         </strong>
         {venta && m.propina > 0 && (
-          <small>Propina aparte +{pesos(m.propina)}</small>
+          <small>
+            {!porParte ? 'Propina aparte +' : m.mixto ? 'La cuenta incluye propina de ' : 'Incluye propina de '}
+            {pesos(m.propina)}
+          </small>
         )}
       </div>
 
@@ -720,7 +766,7 @@ function Movimiento({ movimiento: m }) {
           href={`/recibo/${encodeURIComponent(m.cuenta)}`}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={`Ver recibo de ${m.detalle}, ${hora(m.fecha)}`}
+          aria-label={`Ver recibo de ${m.mesa || m.detalle}, ${hora(m.fecha)}`}
           title="Ver recibo"
         >
           <ReceiptText size={18} aria-hidden="true" />
@@ -759,7 +805,9 @@ function Movimientos({ turno, otros = false }) {
         </div>
       </div>
 
-      {visibles.length > 0 ? (
+      {filtro === 'venta' && visibles.length > 0 ? (
+        <VentasPorMedio ventas={visibles} />
+      ) : visibles.length > 0 ? (
         <ul className="fc-lista-movimientos">
           {visibles.map(m => <Movimiento key={m.clave} movimiento={m} />)}
         </ul>
@@ -820,7 +868,7 @@ function CerrarCaja({ turno, enviar, ocupado }) {
               disabled={ocupado}
             />
             <span className="fc-campo-ayuda">
-              Revisa los pagos recibidos en la cuenta bancaria.
+              Transferencias esperadas <strong>{importe(turno.por_metodo.Transferencia)}</strong>. Revisa en el banco.
             </span>
           </label>
         )}

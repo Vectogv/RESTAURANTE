@@ -108,7 +108,7 @@
   background: #202829;
   color: var(--rp-tinta);
   cursor: pointer;
-  transition: background-color .16s ease, border-color .16s ease;
+  transition: border-color .16s ease;
 }
 
 .rp-reportes button:hover:not(:disabled) {

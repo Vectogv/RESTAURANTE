@@ -82,7 +82,7 @@
   white-space: normal;
   overflow-wrap: anywhere;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition: border-color 150ms ease;
 }
 
 .panel .flujo.ng-pagina .ng-boton:hover:not(:disabled) {

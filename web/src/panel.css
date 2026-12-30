@@ -90,7 +90,7 @@
   padding: .6rem .95rem;
   text-align: center;
   overflow-wrap: anywhere;
-  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+  transition: border-color .16s ease, color .16s ease;
   touch-action: manipulation;
 }
 
