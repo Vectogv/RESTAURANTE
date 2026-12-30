@@ -307,8 +307,9 @@ def dueno_del_pin(pin):
 
 def pin_nuevo(d, campo):
     pin = texto(d, campo, 12)
-    if not (pin.isascii() and pin.isdigit() and len(pin) >= 4):
-        raise Error("El PIN debe tener de 4 a 12 números")
+    minimo = 6 if PUBLICO else 4  # en internet un PIN corto se adivina
+    if not (pin.isascii() and pin.isdigit() and len(pin) >= minimo):
+        raise Error(f"El PIN debe tener de {minimo} a 12 números")
     if dueno_del_pin(pin):
         raise Error("Ese PIN ya está en uso. Elige otro.", 409)
     return generate_password_hash(pin)
@@ -1772,7 +1773,7 @@ if __name__ == "__main__":
     print(f"  Desde otros equipos del mismo WiFi: http://{ip_local()}:{PUERTO}\n")
     if pines:
         print("  PRIMER INICIO. Accesos (puedes cambiarlos en Ajustes):")
-        print(f"    Dueño (caja): {DEMO[0]}  contraseña: {DEMO[1]}")
+        print(f"    Dueño (caja): {DEMO[0]}  contraseña: {'la de DUENO_CLAVE' if os.environ.get('DUENO_CLAVE') else DEMO[1]}")
         print(f"    Cocina, PIN:  {pines['cocina']}\n")
     print("  Deja esta ventana abierta. Ctrl+C para apagar.\n", flush=True)
     serve(app, host="0.0.0.0", port=PUERTO, threads=12)
