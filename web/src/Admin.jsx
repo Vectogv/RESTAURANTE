@@ -125,7 +125,7 @@ export function Menu() {
         <div className="fila-texto"><b>{p.nombre}</b><span className="num precio">{pesos(p.precio)}</span>
           <span className="suave">{[p.costo === null ? 'Sin costo registrado' : `Costo ${pesos(p.costo)}`, p.chef && 'Del chef', p.especial && 'Especial', p.oculto && 'Oculto en la carta'].filter(Boolean).join(' · ')}</span></div>
         <div className="fila-acciones">
-          <button className={p.stock !== null && p.stock <= 5 ? 'peligro' : ''} aria-label={`Porciones de ${p.nombre}`} onClick={() => c.porciones(p)}>{p.stock === null ? 'Sin contar' : `${p.stock} porciones`}</button>
+          <button className={p.stock !== null && p.stock <= 5 ? 'peligro' : ''} aria-label={`Porciones de ${p.nombre}`} onClick={() => c.porciones(p)}>{p.stock === null ? 'Porciones: sin límite' : `${p.stock} porciones`}</button>
           <button onClick={() => c.hacer(() => api('/api/admin/plato', { ...p, disponible: !p.disponible }))}>{p.disponible ? 'Marcar agotado' : 'Volver a ofrecer'}</button>
           <Mover nombre={p.nombre} sube={cambio(lista, i, i - 1, l => ordenar(grupos.with(g, [cat, l])))} baja={cambio(lista, i, i + 1, l => ordenar(grupos.with(g, [cat, l])))} />
           <Interruptor activo={!p.oculto} etiqueta={`Mostrar ${p.nombre} en la carta`} alCambiar={() => c.alternar(p)} />

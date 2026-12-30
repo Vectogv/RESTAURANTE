@@ -26,7 +26,7 @@ import {
   useAviso,
   useConsulta
 } from './comun.jsx';
-import './efectivo.css';
+import './flujo.css';
 import './negocio.css';
 
 const CATEGORIAS = {

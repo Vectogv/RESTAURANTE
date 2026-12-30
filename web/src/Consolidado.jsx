@@ -16,7 +16,7 @@ import {
   Wallet
 } from 'lucide-react';
 import { pesos, useConsulta } from './comun.jsx';
-import './efectivo.css';
+import './flujo.css';
 import './negocio.css';
 
 const PERIODOS = {
