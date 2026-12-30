@@ -110,6 +110,17 @@ function Diferencia({ valor }) {
   );
 }
 
+/** Una caja que nadie contó no "cuadra": se dice cuánto quedó sin verificar. */
+function Cuadre({ efectivo, banco, sinContar }) {
+  return (
+    <>
+      {(efectivo !== 0 || !sinContar) && <Diferencia valor={efectivo} />}
+      {banco !== 0 && <span className="fc-campo-ayuda">En el banco: <Diferencia valor={banco} /></span>}
+      {sinContar > 0 && <span className="fc-campo-ayuda">Sin contar: <strong>{dinero(sinContar)}</strong></span>}
+    </>
+  );
+}
+
 function FechaHora({ valor }) {
   if (!valor) return <span className="fc-vacio">–</span>;
 
@@ -303,7 +314,7 @@ function Resumen({ total: t }) {
   );
 }
 
-function Cajeros({ cajeros, diferencia }) {
+function Cajeros({ cajeros, total }) {
   const hayPropinas = cajeros.some(c => c.propinas > 0);
   const hayTarjetas = cajeros.some(c => c.tarjetas > 0);
   return (
@@ -349,7 +360,7 @@ function Cajeros({ cajeros, diferencia }) {
                   </td>
                   <td data-label="Diferencia al cerrar">
                     {c.cierres > 0 ? (
-                      <Diferencia valor={c.diferencia} />
+                      <Cuadre efectivo={c.diferencia} banco={c.diferencia_banco} sinContar={c.sin_contar} />
                     ) : (
                       <span className="fc-vacio">Sin cierres</span>
                     )}
@@ -362,7 +373,9 @@ function Cajeros({ cajeros, diferencia }) {
           <div className="ng-pie-tabla">
             <strong>Diferencia de todos los cierres</strong>
             {cajeros.some(c => c.cierres > 0) ? (
-              <Diferencia valor={diferencia} />
+              <span>
+                <Cuadre efectivo={total.diferencia} banco={total.diferencia_banco} sinContar={total.sin_contar} />
+              </span>
             ) : (
               <span className="fc-vacio">Sin cierres</span>
             )}
@@ -544,7 +557,7 @@ function Informe({ url }) {
             </p>
           )}
 
-          <Cajeros cajeros={d.cajeros} diferencia={d.total.diferencia} />
+          <Cajeros cajeros={d.cajeros} total={d.total} />
           <CajasAbiertas abiertas={d.abiertas} />
           <Cierres cierres={d.cierres} />
         </>

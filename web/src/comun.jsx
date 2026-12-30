@@ -31,18 +31,27 @@ export const CAMPO_PESOS = { inputMode: 'numeric', autoComplete: 'off', onInput:
 } };
 export const ESTADO = { nuevo: 'En cocina', preparando: 'En preparación', listo: 'Listo', entregado: 'Entregado', anulado: 'Anulado' };
 
+const sinRespuesta = new Map();  // envíos que quizá se guardaron: si se repiten llevan la misma marca y no se duplican
+const marcaNueva = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+
 export async function api(url, cuerpo) {
   let r;
   const foto = cuerpo instanceof Blob;
+  const envio = cuerpo === undefined || foto ? null : url + JSON.stringify(cuerpo);
+  const previo = envio && sinRespuesta.get(envio);
+  // Pasados 3 minutos ya no es un reintento: puede ser otro gasto igual.
+  const marca = envio && (previo && Date.now() - previo.a < 180000 ? previo.marca : marcaNueva());
+  if (envio) sinRespuesta.set(envio, { marca, a: previo?.marca === marca ? previo.a : Date.now() });
   try {
     r = await fetch(url, cuerpo === undefined ? {} : {
-      method: 'POST', headers: { 'Content-Type': foto ? 'image/jpeg' : 'application/json' },
+      method: 'POST', headers: { 'Content-Type': foto ? 'image/jpeg' : 'application/json', ...(marca && { 'X-Envio': marca }) },
       body: foto ? cuerpo : JSON.stringify(cuerpo),
     });
   } catch { throw new Error('Sin conexión con el sistema. Revisa el WiFi.'); }
+  if (envio && r.status < 500) sinRespuesta.delete(envio);
   if (r.status === 401) location.assign('/');
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(d.error || 'Algo falló. Intenta de nuevo.'), { codigo: r.status });
+  if (!r.ok) throw Object.assign(new Error(d.error || 'Algo falló. Intenta de nuevo.'), { codigo: r.status, repetido: d.repetido });
   return d;
 }
 

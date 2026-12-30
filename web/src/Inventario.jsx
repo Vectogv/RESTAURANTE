@@ -7,6 +7,13 @@ const cant = n => n.toLocaleString('es-CO', { maximumFractionDigits: 3 });
 const signo = n => (n < 0 ? '−' : '') + pesos(Math.abs(n));
 /** Acepta coma o punto decimal. Vacío es 0. */
 const decimal = t => { const n = Number((t || '0').trim().replace(',', '.')); if (!Number.isFinite(n)) throw new Error(`"${t}" no es una cantidad válida`); return n; };
+/** El costo por gramo o mililitro puede tener centavos: 0,3 o 1.250,75. */
+const conComa = (n, max) => { const [e, c] = String(+n.toFixed(max)).split('.'); return miles(e) + (c ? `,${c}` : ''); };
+const costoUnidad = t => { const n = Number((t || '0').replace(/\./g, '').replace(',', '.')); if (!Number.isFinite(n)) throw new Error(`"${t}" no es un costo válido`); return n; };
+const CAMPO_COSTO = { inputMode: 'decimal', autoComplete: 'off', onInput: e => {
+  const [entero, ...resto] = e.target.value.replace(/[^\d,]/g, '').split(',');
+  e.target.value = (entero && miles(+entero.slice(0, 9))) + (resto.length ? `,${resto.join('').slice(0, 4)}` : '');
+} };
 const dinero = t => +(t || '').replace(/\D/g, '');
 
 function Formulario({ titulo, cerrar, enviar, boton, children }) {
@@ -23,13 +30,13 @@ function Formulario({ titulo, cerrar, enviar, boton, children }) {
 function Articulo({ i, d, listo, cerrar }) {
   const cats = [...new Set([...SUGERIDAS, ...d.insumos.map(x => x.categoria)])];
   return <Formulario titulo={i.id ? `Editar ${i.nombre}` : 'Agregar artículo'} boton="Guardar" cerrar={cerrar} enviar={async f => {
-    await api('/api/admin/insumo', { ...f, id: i.id, costo: dinero(f.costo), minimo: decimal(f.minimo), cantidad: decimal(f.cantidad) }); listo('Artículo guardado');
+    await api('/api/admin/insumo', { ...f, id: i.id, costo: costoUnidad(f.costo), minimo: decimal(f.minimo), cantidad: decimal(f.cantidad) }); listo('Artículo guardado');
   }}>
     <label>Categoría<input name="categoria" list="cat-ins" maxLength="40" required defaultValue={i.categoria} /></label><datalist id="cat-ins">{cats.map(c => <option key={c} value={c} />)}</datalist>
     <label>Nombre<input name="nombre" maxLength="80" required defaultValue={i.nombre} placeholder="Carne de res" /></label>
     <label>Se mide en<select name="unidad" defaultValue={i.unidad || 'unidad'}>{d.unidades.map(u => <option key={u}>{u}</option>)}</select></label>
     {!i.id && <label>Cantidad que hay ahora<input name="cantidad" inputMode="decimal" /></label>}
-    <label>Costo por unidad de medida (COP)<input name="costo" {...CAMPO_PESOS} defaultValue={i.costo == null ? '' : miles(i.costo)} /></label>
+    <label>Costo por unidad de medida (COP)<input name="costo" {...CAMPO_COSTO} defaultValue={i.costo == null ? '' : conComa(i.costo, 4)} /></label>
     <label>Avisar cuando queden<input name="minimo" inputMode="decimal" defaultValue={i.minimo} /></label></Formulario>;
 }
 
@@ -87,7 +94,7 @@ export default function Inventario() {
           <span>Valor: <b className="num">{pesos(Math.round(lista.reduce((s, i) => s + i.cantidad * i.costo, 0)))}</b></span></div>
         <div className="desliza"><table className="tabla"><thead><tr><th>Artículo</th><th>Hay</th><th>Costo</th><th>Valor</th><th></th></tr></thead><tbody>
           {lista.map(i => <tr key={i.id}><td><b>{i.nombre}</b><br /><span className="suave">{i.categoria}</span></td>
-            <td className="num">{cant(i.cantidad)} {i.unidad}{i.cantidad <= i.minimo && <div className="nota">Por acabarse</div>}</td><td className="num">{pesos(i.costo)}</td><td className="num">{pesos(Math.round(i.cantidad * i.costo))}</td>
+            <td className="num">{cant(i.cantidad)} {i.unidad}{i.cantidad <= i.minimo && <div className="nota">Por acabarse</div>}</td><td className="num">${conComa(i.costo, 2)} COP</td><td className="num">{pesos(Math.round(i.cantidad * i.costo))}</td>
             <td className="num"><button onClick={() => setDlg(['compra', i])}>Compra</button> <button onClick={() => setDlg(['uso', i])}>Salida</button> <button onClick={() => setDlg(['articulo', i])}>Editar</button> <button className="peligro" onClick={() => quitar(i)}>Quitar</button></td></tr>)}
         </tbody></table></div></section>}
     {!conteo && d.movimientos.length > 0 && <section className="tarjeta desliza"><h2>Últimos movimientos</h2><table className="tabla"><thead><tr><th>Fecha</th><th>Artículo</th><th>Tipo</th><th>Cantidad</th><th>Valor</th></tr></thead><tbody>

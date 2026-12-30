@@ -561,12 +561,22 @@ function RegistrarMovimiento({ ejecutar, ocupado, avisar }) {
       if (personal && !persona) throw new Error('Elige a quién se le paga.');
       if (!descripcion) throw new Error('Escribe el motivo del movimiento.');
 
-      await api('/api/admin/efectivo/movimiento', {
+      const movimiento = {
         tipo,
         monto,
         motivo: descripcion,
         ...(persona ? { persona: { tipo: persona.tipo, id: persona.id } } : {}),
-      });
+      };
+      try {
+        await api('/api/admin/efectivo/movimiento', movimiento);
+      } catch (x) {
+        if (!x.repetido) throw x;
+        if (!window.confirm(`${x.message}\n\n${descripcion} · ${pesos(monto)}\n\n¿Es otro igual y quieres registrarlo también?`)) {
+          avisar('No se registró de nuevo. Ya estaba guardado.');
+          return;
+        }
+        await api('/api/admin/efectivo/movimiento', { ...movimiento, repetir: true });
+      }
 
       formulario.reset();
       setMotivo('');
@@ -831,10 +841,17 @@ function Movimientos({ turno, otros = false }) {
 }
 
 function CerrarCaja({ turno, enviar, ocupado }) {
-  const hayTransferencias = (turno.por_metodo?.Transferencia ?? 0) > 0;
+  const transferencias = turno.por_metodo?.Transferencia ?? 0;
+  const hayTransferencias = transferencias > 0;
+  // Lo esperado cuando se escribió cada conteo: si después entra otro movimiento, hay que volver a contar.
+  const visto = useRef({});
+  const anotar = e => {
+    if (e.target.name === 'contado') visto.current.visto = turno.esperado;
+    else visto.current.visto_transferencias = transferencias;
+  };
 
   return (
-    <form className="fc-panel fc-pila fc-cierre" onSubmit={enviar}>
+    <form className="fc-panel fc-pila fc-cierre" onInput={anotar} onSubmit={e => enviar(e, visto.current)}>
       <div className="fc-pila-corta">
         <Titulo icono={LockKeyhole}>Cerrar caja</Titulo>
         <p className="fc-ayuda">
@@ -1147,7 +1164,7 @@ export default function Efectivo() {
     });
   }
 
-  function cerrar(e) {
+  function cerrar(e, visto) {
     e.preventDefault();
     const formulario = e.currentTarget;
     const campos = new FormData(formulario);
@@ -1167,7 +1184,12 @@ export default function Efectivo() {
 
       const resultado = await api('/api/admin/efectivo/cerrar', {
         contado,
+        turno_id: turno.id,
+        ...visto,
         ...(hayTransferencias ? { transferencias } : {}),
+      }).catch(x => {
+        if (x.codigo === 409) formulario.reset();
+        throw x;
       });
 
       formulario.reset();

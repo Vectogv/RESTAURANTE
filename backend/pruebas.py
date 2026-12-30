@@ -228,7 +228,7 @@ class Pruebas(unittest.TestCase):
         m = self.mesa(n)
         self.assertEqual(self.caj.post("/api/admin/efectivo/abrir", json={"base": 0}).status_code, 200)
         self.addCleanup(lambda: self.caj.post("/api/admin/efectivo/cerrar", json={"contado": 0}))
-        self.caj.post(f"/api/cuenta/{m['cuenta']}/cobrar", json={"metodo": "Tarjeta", "total": m["total"], "recibido": 0})
+        self.caj.post(f"/api/cuenta/{m['cuenta']}/cobrar", json={"metodo": "Transferencia", "total": m["total"], "referencia": "PANEL-1"})
         self.assertEqual(panel()["ventas_hoy"] - antes["ventas_hoy"], 32000)
         self.caja.post(f"/api/pedido/{pid}/estado", json={"desde": "nuevo"})
         u = "/api/admin/categoria"
@@ -314,7 +314,7 @@ class Pruebas(unittest.TestCase):
         self.assertEqual([m["pedidos"] for m in ver()["mesas"] if m["nombre"] == "Mesa 4"], [1])
         self.caj.post(f"/api/cuenta/{self.mesa(3)['cuenta']}/cobrar", json={"metodo": "Efectivo", "total": 60000, "recibido": 100000})
         self.pedir(3, "g2", [{"plato": 5, "cantidad": 1}])
-        self.caj.post(f"/api/cuenta/{self.mesa(3)['cuenta']}/cobrar", json={"metodo": "Tarjeta", "total": 30000})
+        self.caj.post(f"/api/cuenta/{self.mesa(3)['cuenta']}/cobrar", json={"metodo": "Transferencia", "total": 30000, "referencia": "GAN-1"})
         # gasto de caja del cajero (sale de su caja)
         self.assertEqual(self.caj.post("/api/admin/efectivo/movimiento", json={"tipo": "gasto", "monto": 10000, "motivo": "Gas"}).status_code, 200)
         # dueño no registra otros movimientos de caja (ni gasto, ni entrada, ni gasto fuera de caja)
@@ -334,9 +334,9 @@ class Pruebas(unittest.TestCase):
         dif = {k: d["total"][k] - antes[k] for k in antes}
         # gasto de caja (10000) cuenta como gasto_caja; el gasto del dueño "Internet" no se registró
         self.assertEqual(dif, {"ventas": 90000, "costo": 36000, "gastos": 10000, "ganancia": 44000, "sin_costo": 0})
-        self.assertEqual(self.caj.get("/api/admin/efectivo").json["turno"]["esperado"], 80000)  # 50.000 + 60.000 - 10.000 - 20.000; la tarjeta no cuenta
+        self.assertEqual(self.caj.get("/api/admin/efectivo").json["turno"]["esperado"], 80000)  # 50.000 + 60.000 - 10.000 - 20.000; la transferencia no cuenta
         self.assertEqual(self.caja.post("/api/admin/efectivo/cerrar", json={"contado": 79000}).status_code, 403)
-        cierre = self.caj.post("/api/admin/efectivo/cerrar", json={"contado": 79000}).json
+        cierre = self.caj.post("/api/admin/efectivo/cerrar", json={"contado": 79000, "transferencias": 30000}).json
         self.assertEqual((cierre["esperado"], cierre["diferencia"], cierre["dif_transferencias"]), (80000, -1000, 0))
         self.assertEqual(self.caj.post("/api/admin/efectivo/cerrar", json={"contado": 1}).status_code, 409)
         for q in ("desde=x", "desde=2026-02-02&hasta=2026-02-01"):
@@ -386,7 +386,6 @@ class Pruebas(unittest.TestCase):
         self.pedir(k, "rc1", [{"plato": 3, "cantidad": 1}])
         cuenta = self.mesa(k)["cuenta"]
         for cuerpo in ({"metodo": "Efectivo", "total": 32000, "recibido": 50000},
-                       {"metodo": "Tarjeta", "total": 32000},
                        {"metodo": "Transferencia", "total": 32000, "referencia": "RC-1"}):
             r = ruta(caj, f"/api/cuenta/{cuenta}/cobrar", **cuerpo)
             self.assertEqual(r.status_code, 409)
@@ -474,6 +473,110 @@ class Pruebas(unittest.TestCase):
         # ahora sí se puede cerrar c2 y quitar
         self.assertEqual(c2.post("/api/admin/efectivo/cerrar", json={"contado": 52000}).status_code, 200)
         self.assertEqual(self.caja.post(f"/api/admin/cajero/{cid}/quitar", json={}).status_code, 200)
+
+    def test_blindaje_de_caja(self):
+        """Lo que se encontró en la revisión contable: no debe volver."""
+        caj = self.nuevo_cajero("Blindaje")
+        caj.post("/api/admin/efectivo/abrir", json={"base": 50000})
+        turno = lambda: caj.get("/api/admin/efectivo").json["turno"]
+        # un envío repetido con la misma marca se guarda una sola vez; con otra marca es otro gasto
+        for marca in ("m1", "m1", "m2"):
+            r = caj.post("/api/admin/efectivo/movimiento", json={"tipo": "gasto", "monto": 8000, "motivo": "Hielo", "repetir": marca == "m2"}, headers={"X-Envio": marca})
+            self.assertEqual(r.json, {"ok": True})
+        self.assertEqual((turno()["salidas"], turno()["esperado"]), (16000, 34000))
+        # la marca es de cada persona: la de otro no sirve para saltarse nada
+        self.assertEqual(self.caj.post("/api/admin/efectivo/movimiento", json={"tipo": "gasto", "monto": 1, "motivo": "x"}, headers={"X-Envio": "m1"}).status_code, 409)
+        # un envío rechazado no queda marcado como hecho
+        mal = {"tipo": "gasto", "monto": 40000, "motivo": "x"}
+        self.assertEqual(caj.post("/api/admin/efectivo/movimiento", json=mal, headers={"X-Envio": "m3"}).status_code, 409)
+        caj.post("/api/admin/efectivo/movimiento", json={"tipo": "entrada", "monto": 10000, "motivo": "x"})
+        self.assertEqual(caj.post("/api/admin/efectivo/movimiento", json=mal, headers={"X-Envio": "m3"}).status_code, 200)
+        self.caja.post("/api/admin/mesa", json={"nombre": "Mesa BL"})
+        n = len(self.caja.get("/api/caja").json["mesas"]) - 1
+        def cobrar(k, **pago):
+            self.pedir(n, k, [{"plato": 8, "cantidad": 1}])
+            m = self.mesa(n)
+            return caj.post(f"/api/cuenta/{m['cuenta']}/cobrar", json={"total": m["total"], "propina": 0, "pagos": [{"monto": m["total"], **pago}]})
+        self.assertEqual(cobrar("bl1", metodo="Tarjeta").status_code, 400)
+        self.assertEqual(cobrar("bl1", metodo="Transferencia", referencia="BL-77 1").status_code, 200)
+        self.assertEqual(cobrar("bl2", metodo="Transferencia", referencia="bl 77-1").status_code, 409)
+        self.assertEqual(cobrar("bl2", metodo="Transferencia", referencia=" - ").status_code, 400)
+        self.assertEqual(cobrar("bl2", metodo="Efectivo", recibido=10000).status_code, 200)
+        self.assertEqual(self.caja.post("/api/admin/plato", json={"categoria": "X", "nombre": "Agua", "precio": 0}).status_code, 400)
+        # lo que no llegó al banco lo ve el dueño
+        antes = self.caja.get("/api/admin/consolidado?periodo=dia").json["total"]["diferencia_banco"]
+        self.assertEqual(caj.post("/api/admin/efectivo/cerrar", json={"contado": turno()["esperado"], "transferencias": 0}).status_code, 200)
+        cons = self.caja.get("/api/admin/consolidado?periodo=dia").json
+        self.assertEqual(cons["total"]["diferencia_banco"] - antes, -10000)
+        self.assertEqual([c["diferencia_banco"] for c in cons["cajeros"] if c["nombre"] == "Blindaje"], [-10000])
+
+    def test_segunda_revision(self):
+        """Fallas que encontró Codex en la revisión de la caja."""
+        caj, dueno = self.nuevo_cajero("Segunda"), self.caja
+        ruta = "/api/admin/efectivo/"
+        turno = lambda: caj.get("/api/admin/efectivo").json["turno"]
+        cons = lambda: dueno.get("/api/admin/consolidado?periodo=dia").json
+        caj.post(ruta + "abrir", json={"base": 50000})
+        # el mismo gasto escrito dos veces se pregunta; si de verdad es otro, entra
+        gasto = {"tipo": "gasto", "monto": 5000, "motivo": "Gas"}
+        self.assertEqual(caj.post(ruta + "movimiento", json=gasto).status_code, 200)
+        r = caj.post(ruta + "movimiento", json=gasto)
+        self.assertEqual((r.status_code, r.json["repetido"]), (409, True))
+        self.assertEqual(caj.post(ruta + "movimiento", json={**gasto, "monto": 5001}).status_code, 200)
+        self.assertEqual(turno()["salidas"], 10001)
+        self.assertEqual(caj.post(ruta + "movimiento", json={**gasto, "repetir": True}).status_code, 200)
+        c = a.conectar()
+        c.execute("UPDATE dinero SET creado='2026-01-01 00:00:00' WHERE motivo='Gas'"); c.close()
+        self.assertEqual(caj.post(ruta + "movimiento", json=gasto).status_code, 200)  # pasados 10 minutos ya no pregunta
+        retiro = {"tipo": "retiro", "monto": 1000, "motivo": "Banco", "turno_id": turno()["id"]}
+        self.assertEqual([dueno.post(ruta + "movimiento", json=retiro).status_code for _ in range(2)], [200, 409])
+        # un conteo hecho con cifras viejas no cierra
+        visto, viejo = turno()["esperado"], turno()["id"]
+        caj.post(ruta + "movimiento", json={"tipo": "entrada", "monto": 2000, "motivo": "Sencillo"})
+        self.assertEqual(caj.post(ruta + "cerrar", json={"contado": visto, "visto": visto, "turno_id": viejo}).status_code, 409)
+        self.assertIsNotNone(turno())
+        visto = turno()["esperado"]
+        self.assertEqual(caj.post(ruta + "cerrar", json={"contado": visto, "visto": visto, "visto_transferencias": 0, "turno_id": viejo}).status_code, 200)
+        # el otro aparato no cierra por error el turno siguiente
+        caj.post(ruta + "abrir", json={"base": 30000})
+        self.assertEqual(caj.post(ruta + "cerrar", json={"contado": 30000, "turno_id": viejo}).status_code, 409)
+        self.assertIsNotNone(turno())
+        # cerrar sin contar no es cuadrar
+        antes = cons()["total"]
+        cid = [c for c in dueno.get("/api/admin/cajeros").json["cajeros"] if c["nombre"] == "Segunda"][0]["id"]
+        self.assertEqual(dueno.post(f"/api/admin/cajero/{cid}/resolver", json={"turno": turno()["id"], "tipo": "abierta", "motivo": "Se fue sin cerrar"}).status_code, 200)
+        t = cons()
+        self.assertEqual((t["total"]["sin_contar"] - antes["sin_contar"], t["total"]["diferencia"]), (30000, antes["diferencia"]))
+        self.assertEqual([c["sin_contar"] for c in t["cajeros"] if c["nombre"] == "Segunda"], [30000])
+
+    def test_costos_no_cambian_el_pasado(self):
+        caj, dueno = self.nuevo_cajero("Costos"), self.caja
+        caj.post("/api/admin/efectivo/abrir", json={"base": 0})
+        plato = {"categoria": "X", "nombre": "Prueba costo", "precio": 10000}
+        dueno.post("/api/admin/plato", json=plato)
+        pid = [p for p in dueno.get("/api/admin").json["platos"] if p["nombre"] == "Prueba costo"][0]["id"]
+        dueno.post("/api/admin/mesa", json={"nombre": "Mesa CO"})
+        n = len(dueno.get("/api/caja").json["mesas"]) - 1
+        def vender(k):
+            self.pedir(n, k, [{"plato": pid, "cantidad": 2}])
+            m = self.mesa(n)
+            self.assertEqual(caj.post(f"/api/cuenta/{m['cuenta']}/cobrar", json={"total": 20000, "propina": 0, "pagos": [{"metodo": "Efectivo", "monto": 20000, "recibido": 20000}]}).status_code, 200)
+        costo = lambda: dueno.get("/api/admin/consolidado?periodo=dia").json["total"]["costo_platos"]
+        antes = costo()
+        vender("co1")
+        self.assertEqual(costo(), antes)
+        dueno.post("/api/admin/plato", json={**plato, "id": pid, "costo": 3000})
+        self.assertEqual(costo(), antes + 6000)  # faltaba el costo: se completa una vez
+        dueno.post("/api/admin/plato", json={**plato, "id": pid, "costo": 4000})
+        self.assertEqual(costo(), antes + 6000)
+        vender("co2")
+        self.assertEqual(costo(), antes + 6000 + 8000)
+        # un ingrediente barato por gramo conserva su costo
+        dueno.post("/api/admin/insumo", json={"categoria": "Otros", "nombre": "Sal", "unidad": "g", "costo": 0.25, "cantidad": 1000, "minimo": 0})
+        sal = lambda: [i for i in dueno.get("/api/admin/insumos").json["insumos"] if i["nombre"] == "Sal"][0]
+        self.assertEqual(sal()["costo"], 0.25)
+        dueno.post(f"/api/admin/insumo/{sal()['id']}/movimiento", json={"tipo": "compra", "cantidad": 1000, "total": 350})
+        self.assertEqual((sal()["costo"], sal()["cantidad"]), (0.3, 2000))
 
     def test_tiempo_real(self):
         """Quien espera se entera apenas alguien guarda; leer o fallar no avisa."""
@@ -1066,7 +1169,8 @@ class Pruebas(unittest.TestCase):
         caja = self.caja.get("/api/caja").json
         self.assertEqual({m: caja["por_metodo"][m] - antes_caja["por_metodo"][m] for m in a.METODOS},
                          {"Efectivo": 45000, "Tarjeta": 0, "Transferencia": 12000})
-        self.assertEqual(caja["total_dia"] - antes_caja["total_dia"], 57000)
+        self.assertEqual(caja["total_dia"] - antes_caja["total_dia"], 49000)
+        self.assertEqual(caja["propinas_dia"] - antes_caja["propinas_dia"], 8000)
         self.assertEqual(sorted(v["total"] for v in caja["ventas"] if v["id"] in (c1, c2)), [17000, 32000])
 
         cons = self.caja.get(f"/api/admin/consolidado?periodo=dia&fecha={a.ahora()[:10]}").json

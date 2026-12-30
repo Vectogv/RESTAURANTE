@@ -47,7 +47,8 @@ export default function Caja({ rol }) {
     <section className="pila"><h1>Mesas y cobro</h1><p className="suave">El cobro lo hace el cajero con su caja abierta.</p>{error && <p className="nota">{error.message}</p>}
       <ControlMesas mesas={d.mesas} abrir={setAbierta} /></section>
     <aside className="tarjeta pila"><h2>Ventas de hoy</h2><b className="num grande">{pesos(d.total_dia)}</b>
-      {Object.entries(d.por_metodo).map(([k, v]) => <div className="fila" key={k}><span>{k}</span><span className="num">{pesos(v)}</span></div>)}
+      {Object.entries(d.por_metodo).filter(([k, v]) => k !== 'Tarjeta' || v > 0).map(([k, v]) => <div className="fila" key={k}><span>{k}</span><span className="num">{pesos(v)}</span></div>)}
+      {d.propinas_dia > 0 && <p className="suave">En el dinero recibido hay {pesos(d.propinas_dia)} de propinas, que no son venta.</p>}
       <h3>Cuentas cobradas ({d.ventas.length})</h3>
       {d.ventas.map(v => <div className="fila" key={v.id}><a href={`/recibo/${v.id}`} target="_blank">{v.mesa}, {v.cerrada.slice(11, 16)}</a><span className="num">{pesos(v.total)}</span></div>)}
       {!d.ventas.length && <p className="suave">Todavía no hay cobros hoy.</p>}</aside>
