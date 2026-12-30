@@ -487,6 +487,9 @@ class Pruebas(unittest.TestCase):
         pia.post("/api/admin/efectivo/abrir", json={"base": 50000})
         uno = yo()["pendientes"][0]
         self.assertEqual((uno["tipo"], uno["esperado"]), ("abierta", 50000))
+        d = pia.get("/api/caja").json
+        self.assertEqual((d["caja_desde"], d["caja_minutos"]), (uno["abierto"], 1))  # hora de ingreso, desde el minuto 1
+        self.assertIsNone(self.caja.get("/api/caja").json["caja_desde"])
         self.assertEqual(post("quitar"), 409)
         bien = {"turno": uno["turno"], "tipo": "abierta", "motivo": "Se fue sin cerrar"}
         self.assertEqual(post("resolver", **{**bien, "motivo": "  "}), 400)

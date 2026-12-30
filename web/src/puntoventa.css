@@ -1850,3 +1850,8 @@
 .panel .pv-categoria span { overflow-wrap: normal; word-break: normal; hyphens: none; }
 @media (max-width: 1100px) { .panel .pv-categoria span { font-size: .72rem; } }
 @media (min-width: 768px) and (max-width: 1100px) { .panel .pv-raiz .pv-categorias .pv-categoria { padding-inline: .15rem; } .panel .pv-raiz .pv-categorias .pv-categoria span { font-size: .68rem; letter-spacing: -.02em; } }
+
+/* El punto de venta ya dice "En línea" en su encabezado: no se repite arriba. */
+.panel:has(.pv-raiz .pv-encabezado) .p-conexion {
+  display: none;
+}

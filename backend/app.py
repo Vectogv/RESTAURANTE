@@ -702,8 +702,11 @@ def api_caja():
             "WHERE c.cerrada LIKE ? AND c.metodo<>'Anulada' GROUP BY pa.metodo", (hoy,)):
         if x["metodo"] in por:
             por[x["metodo"]] = x["s"]
+    t = turno_abierto() if session["rol"] == "cajero" else None
+    # Los minutos los cuenta el servidor: el reloj del aparato puede estar mal. Al abrir la caja va el minuto 1.
+    minutos = max(0, int((datetime.now() - datetime.fromisoformat(t["abierto"])).total_seconds() // 60)) + 1 if t else None
     return jsonify(mesas=mesas, ventas=ventas, por_metodo=por, total_dia=sum(por.values()),
-                   caja_abierta=bool(turno_abierto()) if session["rol"] == "cajero" else False,
+                   caja_abierta=bool(t), caja_desde=t["abierto"] if t else None, caja_minutos=minutos,
                    meseros=[dict(w) for w in db().execute("SELECT id, nombre FROM meseros WHERE activo=1 ORDER BY nombre")])
 
 

@@ -120,16 +120,15 @@ function mensajeError(error) {
   return error?.message || 'No fue posible completar la operación. Intenta de nuevo.';
 }
 
-function Encabezado({ abierta, avisar }) {
-  const [ahora, setAhora] = useState(() => new Date());
+const duracion = n => n < 60 ? `${n} min` : `${Math.floor(n / 60)} h ${String(n % 60).padStart(2, '0')} min`;
+
+function Encabezado({ desde, minutos, enLinea, avisar }) {
   const [completa, setCompleta] = useState(() => Boolean(document.fullscreenElement));
 
   useEffect(() => {
-    const reloj = setInterval(() => setAhora(new Date()), 1000);
     const cambiar = () => setCompleta(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', cambiar);
     return () => {
-      clearInterval(reloj);
       document.removeEventListener('fullscreenchange', cambiar);
     };
   }, []);
@@ -147,11 +146,8 @@ function Encabezado({ abierta, avisar }) {
     }
   }
 
-  const fecha = ahora.toLocaleDateString('es-CO', {
+  const fecha = (desde ? new Date(desde.replace(' ', 'T')) : new Date()).toLocaleDateString('es-CO', {
     day: 'numeric', month: 'short', year: 'numeric',
-  });
-  const hora = ahora.toLocaleTimeString('es-CO', {
-    hour: '2-digit', minute: '2-digit', hour12: false,
   });
 
   return (
@@ -166,18 +162,20 @@ function Encabezado({ abierta, avisar }) {
         </div>
       </div>
       <div className="pv-indicadores">
-        <span className={`pv-turno ${abierta ? 'pv-abierto' : 'pv-cerrado'}`}>
+        <span className={`pv-turno ${enLinea ? 'pv-abierto' : 'pv-cerrado'}`} role="status">
           <i aria-hidden="true" />
-          Turno {abierta ? 'Abierto' : 'Cerrado'}
+          {enLinea ? 'En línea' : 'Sin conexión'}
         </span>
         <span className="pv-fecha">
           <CalendarDays size={17} aria-hidden="true" />
           {fecha}
         </span>
-        <time className="pv-hora" dateTime={ahora.toISOString()}>
-          <Clock3 size={17} aria-hidden="true" />
-          {hora}
-        </time>
+        {desde && (
+          <span className="pv-hora" title="Hora en que abriste la caja y tiempo que llevas">
+            <Clock3 size={17} aria-hidden="true" />
+            Ingreso {desde.slice(11, 16)} · {duracion(minutos)}
+          </span>
+        )}
         <button
           type="button"
           className="pv-icono"
@@ -1415,7 +1413,12 @@ export default function PuntoVenta() {
   return (
     <main className="pv-raiz">
       {aviso}
-      <Encabezado abierta={datos.caja_abierta} avisar={avisar} />
+      <Encabezado
+        desde={datos.caja_desde}
+        minutos={datos.caja_minutos}
+        enLinea={!errorConsulta}
+        avisar={avisar}
+      />
 
       <nav className="pv-pestanas" aria-label="Punto de venta">
         <button
