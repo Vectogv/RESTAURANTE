@@ -198,7 +198,10 @@ class Pruebas(unittest.TestCase):
         self.assertEqual(self.caja.post(f"/api/admin/cajero/{lid2}/quitar", json={}).status_code, 200)
         # quitarlos corta el acceso y libera las mesas
         lid = [x["id"] for x in self.caja.get("/api/admin/cajeros").json["cajeros"] if x["nombre"] == "Luz"][0]
-        self.caja.post(f"/api/admin/cajero/{lid}/quitar", json={})
+        self.assertEqual(ruta(self.caja, f"/api/admin/cajero/{lid}/quitar"), 409)  # faltaron 2.000 en el banco
+        turno = [x for x in self.caja.get("/api/admin/cajeros").json["cajeros"] if x["id"] == lid][0]["pendientes"][0]["turno"]
+        self.assertEqual(ruta(self.caja, f"/api/admin/cajero/{lid}/resolver", turno=turno, tipo="faltante", motivo="Llegaron al otro día"), 200)
+        self.assertEqual(ruta(self.caja, f"/api/admin/cajero/{lid}/quitar"), 200)
         self.assertEqual(luz.get("/api/caja").status_code, 401)
         for w in ids.values():
             self.caja.post(f"/api/admin/mesero/{w}/quitar", json={})
@@ -471,6 +474,58 @@ class Pruebas(unittest.TestCase):
         # ahora sí se puede cerrar c2 y quitar
         self.assertEqual(c2.post("/api/admin/efectivo/cerrar", json={"contado": 52000}).status_code, 200)
         self.assertEqual(self.caja.post(f"/api/admin/cajero/{cid}/quitar", json={}).status_code, 200)
+
+    def test_pendientes_del_cajero(self):
+        """Con la caja abierta o dinero faltante no se quita; el dueño lo resuelve con motivo."""
+        pia = self.nuevo_cajero("Pia")
+        def yo():
+            return [x for x in self.caja.get("/api/admin/cajeros").json["cajeros"] if x["nombre"] == "Pia"][0]
+        cid = yo()["id"]
+        def post(que, cli=None, **d):
+            return (cli or self.caja).post(f"/api/admin/cajero/{cid}/{que}", json=d).status_code
+        self.assertEqual(yo()["pendientes"], [])
+        pia.post("/api/admin/efectivo/abrir", json={"base": 50000})
+        uno = yo()["pendientes"][0]
+        self.assertEqual((uno["tipo"], uno["esperado"]), ("abierta", 50000))
+        self.assertEqual(post("quitar"), 409)
+        bien = {"turno": uno["turno"], "tipo": "abierta", "motivo": "Se fue sin cerrar"}
+        self.assertEqual(post("resolver", **{**bien, "motivo": "  "}), 400)
+        self.assertEqual(post("resolver", **{**bien, "motivo": "x"}), 400)
+        self.assertEqual(post("resolver", pia, **bien), 403)  # el cajero no se perdona solo
+        self.assertEqual(post("resolver", **{**bien, "tipo": "faltante"}), 409)
+        self.assertEqual(post("resolver", **{**bien, "turno": 99999}), 409)
+        self.assertEqual(post("quitar"), 409)
+        # cierre con faltante: sigue pendiente hasta el motivo
+        r = pia.post("/api/admin/efectivo/cerrar", json={"contado": 45000}).json
+        self.assertEqual(r["diferencia"], -5000)
+        self.assertEqual(post("resolver", **bien), 409)  # ya no está abierta
+        falta = yo()["pendientes"]
+        self.assertEqual([(x["tipo"], x["falta"]) for x in falta], [("faltante", 5000)])
+        # y abre otra: dos pendientes
+        pia.post("/api/admin/efectivo/abrir", json={"base": 10000})
+        dos = yo()["pendientes"]
+        self.assertEqual([x["tipo"] for x in dos], ["abierta", "faltante"])
+        self.assertEqual(post("resolver", turno=falta[0]["turno"], tipo="faltante", motivo="Se le descontó del pago"), 200)
+        self.assertEqual(post("quitar"), 409)
+        self.assertEqual(post("resolver", turno=dos[0]["turno"], tipo="abierta", motivo="Se fue sin cerrar"), 200)
+        self.assertEqual(yo()["pendientes"], [])
+        self.assertIsNone(pia.get("/api/admin/efectivo").json["turno"])
+        # queda escrito en el consolidado y una caja sin contar no inventa diferencia
+        d = self.caja.get("/api/admin/consolidado?periodo=dia").json
+        c = {x["id"]: x for x in d["cierres"]}
+        self.assertEqual((c[dos[0]["turno"]]["contado"], c[dos[0]["turno"]]["resuelto_motivo"]), (None, "Se fue sin cerrar"))
+        self.assertEqual((c[falta[0]["turno"]]["contado"], c[falta[0]["turno"]]["resuelto_motivo"]), (45000, "Se le descontó del pago"))
+        self.assertEqual([x["diferencia"] for x in d["cajeros"] if x["cajero_id"] == cid], [-5000])
+        # contando el dinero
+        pia.post("/api/admin/efectivo/abrir", json={"base": 20000})
+        t = yo()["pendientes"][0]["turno"]
+        self.assertEqual(post("resolver", turno=t, tipo="abierta", motivo="Conté la caja yo", contado=18000), 200)
+        self.assertEqual(yo()["pendientes"], [])
+        # un sobrante no es una deuda
+        pia.post("/api/admin/efectivo/abrir", json={"base": 1000})
+        pia.post("/api/admin/efectivo/cerrar", json={"contado": 1500})
+        self.assertEqual(post("quitar"), 200)
+        self.assertEqual(pia.get("/api/caja").status_code, 401)
 
     def test_gastos_y_permisos(self):
         mes = a.ahora()[:7]

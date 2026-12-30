@@ -7,6 +7,13 @@
   padding-bottom: 2rem;
 }
 
+/* Entrada del cajero: solo el formulario de la base. */
+.panel .p-contenido > main.fc-raiz.fc-entrada {
+  max-width: 640px;
+  margin-inline: auto;
+  padding-top: clamp(1rem, 7vh, 4rem);
+}
+
 .fc-raiz {
   --fc-fondo: #090e0f;
   --fc-panel: #0f1516;

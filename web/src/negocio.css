@@ -1391,3 +1391,13 @@
     scroll-behavior: auto !important;
   }
 }
+
+.panel .flujo.ng-pagina .ng-resuelto {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--fc-oro);
+  border-radius: 6px;
+  background: #e5b64e14;
+  font-size: 13px;
+  line-height: 1.45;
+}

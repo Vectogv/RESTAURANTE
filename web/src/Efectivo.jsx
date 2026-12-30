@@ -31,6 +31,7 @@ import { Cobro } from './PuntoVenta.jsx';
 import './efectivo.css';
 
 const CUENTA_GUARDADA = 'fc-cuenta-seleccionada-v1';
+const CAJA_CAMBIO = 'caja-cambio';
 
 const OPCIONES = {
   gasto: {
@@ -1124,6 +1125,7 @@ export default function Efectivo() {
       avisar(`Caja cerrada. Efectivo: ${cuadro(resultado.diferencia)}${
         hayTransferencias ? `. Transferencias: ${cuadro(resultado.dif_transferencias)}` : ''
       }`);
+      window.dispatchEvent(new Event(CAJA_CAMBIO));
     });
   }
 
@@ -1318,6 +1320,69 @@ export default function Efectivo() {
       <Cierres cierres={datos.cierres || []} />
     </main>
   );
+}
+
+/** El cajero abre su caja al entrar: hasta que escribe la base no ve las demás pantallas. */
+export function PedirBase({ persona, children }) {
+  const [datos, recargar, error] = useConsulta('/api/admin/efectivo', 5000);
+  const [aviso, avisar] = useAviso();
+  const [ocupado, setOcupado] = useState(false);
+  const actualizar = useRef(recargar);
+  actualizar.current = recargar;
+
+  useEffect(() => {
+    const cambio = () => actualizar.current();
+    window.addEventListener(CAJA_CAMBIO, cambio);
+    return () => window.removeEventListener(CAJA_CAMBIO, cambio);
+  }, []);
+
+  if (datos?.turno) return children(true);
+
+  async function abrir(e) {
+    e.preventDefault();
+    const base = new FormData(e.currentTarget).get('base');
+    setOcupado(true);
+    try {
+      await api('/api/admin/efectivo/abrir', { base: dinero(base) });
+    } catch (x) {
+      avisar(mensajeError(x), true);
+    }
+    await recargar();
+    setOcupado(false);
+  }
+
+  const ultimo = datos?.cierres?.[0];
+  return children(false, (
+    <main className="fc-raiz fc-entrada">
+      {aviso}
+      {error && <ErrorConsulta error={error} actualizar={recargar} ocupado={ocupado} />}
+      {!datos && !error && (
+        <div className="fc-panel fc-vacio" role="status">
+          <RefreshCw className="fc-girando" size={26} aria-hidden="true" />
+          <p>Cargando tu caja…</p>
+        </div>
+      )}
+      {datos && (
+        <>
+          <header className="fc-pila-corta">
+            <h1>Hola{persona ? `, ${persona}` : ''}</h1>
+            <p className="fc-ayuda">Antes de empezar, escribe con cuánto dinero abres la caja.</p>
+          </header>
+          <AbrirCaja enviar={abrir} ocupado={ocupado} />
+          {ultimo && (
+            <p className="fc-ayuda">
+              Tu último cierre de hoy fue a las {hora(ultimo.cerrado)}.{' '}
+              {ultimo.contado == null
+                ? 'Lo cerró el dueño.'
+                : `Efectivo: ${cuadro(ultimo.contado - ultimo.esperado)}.`}
+              {ultimo.transferencias > 0 && ultimo.transf_contado != null
+                && ` Transferencias: ${cuadro(ultimo.transf_contado - ultimo.transferencias)}.`}
+            </p>
+          )}
+        </>
+      )}
+    </main>
+  ));
 }
 
 /** Gastos y entradas de dinero que no son ventas, en su propia pantalla. */

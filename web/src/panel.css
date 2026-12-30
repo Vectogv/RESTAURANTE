@@ -2282,3 +2282,11 @@
 .panel dialog:focus,
 .panel dialog:focus-visible { outline: none; }
 .panel :where(input, select, textarea):focus-visible { outline: 2px solid var(--marca); outline-offset: -1px; }
+
+.panel .aviso-pendiente {
+  display: block;
+  margin-top: .3rem;
+  color: #ffcf7a;
+  font-size: .86rem;
+  font-weight: 600;
+}

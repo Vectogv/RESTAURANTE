@@ -228,18 +228,60 @@ function Aseadores({ avisar }) {
     <form className="pila" onSubmit={agregar}><label>Nombre<input name="nombre" maxLength="40" autoComplete="off" required /></label><button className="primario">Agregar aseador</button></form></section>;
 }
 
+const cuando = f => `${f.slice(8, 10)}/${f.slice(5, 7)} a las ${f.slice(11, 16)}`;
+const faltan = p => [p.falta > 0 && `${pesos(p.falta)} en efectivo`, p.falta_banco > 0 && `${pesos(p.falta_banco)} en transferencias`].filter(Boolean).join(' y ');
+
+function resumenPendientes(lista) {
+  const cierres = lista.filter(p => p.tipo === 'faltante').length;
+  return [lista.some(p => p.tipo === 'abierta') && 'Caja abierta', cierres > 0 && (cierres === 1 ? 'Faltó dinero en 1 cierre' : `Faltó dinero en ${cierres} cierres`)].filter(Boolean).join(' · ');
+}
+
+/** El dueño disuelve lo pendiente de un cajero, uno por uno y con motivo. */
+function Pendientes({ cajero, recargar, avisar, cerrar }) {
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const p = cajero.pendientes[0];
+  const abierta = p.tipo === 'abierta';
+  const enviar = async e => {
+    e.preventDefault(); const f = new FormData(e.target); const contado = String(f.get('contado') || '').replace(/\D/g, '');
+    setOcupado(true); setError('');
+    try {
+      await api(`/api/admin/cajero/${cajero.id}/resolver`, { turno: p.turno, tipo: p.tipo, motivo: f.get('motivo'), ...(contado ? { contado: Number(contado) } : {}) });
+      avisar(cajero.pendientes.length > 1 ? 'Resuelto. Falta otro pendiente.' : `Listo. Ya puedes quitar a ${cajero.nombre} si quieres.`);
+    } catch (x) { setError(x.message); }
+    await recargar(); setOcupado(false);
+  };
+  return <Dialogo alCerrar={cerrar}><h2>Pendiente de {cajero.nombre}</h2>
+    {cajero.pendientes.length > 1 && <p className="suave">Tiene {cajero.pendientes.length} pendientes. Resuélvelos uno por uno.</p>}
+    <form className="pila" key={`${p.turno}-${p.tipo}`} onSubmit={enviar}>
+      {abierta
+        ? <p>Tiene la <b>caja abierta</b> desde el {cuando(p.abierto)}. Debería haber <b>{pesos(p.esperado)}</b> en efectivo. Al resolverlo, la caja se cierra.</p>
+        : <p>En el cierre del {cuando(p.cerrado)} faltaron <b>{faltan(p)}</b>.</p>}
+      {abierta && <label>Efectivo que contaste (opcional)<input {...CAMPO_PESOS} name="contado" placeholder="Déjalo vacío si no se contó" /></label>}
+      <label>Motivo<textarea name="motivo" rows="3" minLength="5" maxLength="200" required placeholder={abierta ? 'Ej. Se fue sin cerrar la caja' : 'Ej. Se le descontó del pago'} /></label>
+      <p className="suave">No se borra nada: el motivo queda guardado en Consolidado, junto al cierre.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="primario" disabled={ocupado}>{abierta ? 'Cerrar la caja y resolver' : 'Marcar como resuelto'}</button>
+      <button type="button" onClick={cerrar}>Cancelar</button></form></Dialogo>;
+}
+
 function Cajeros({ avisar }) {
   const [d, recargar] = useConsulta('/api/admin/cajeros');
   const [cambia, setCambia] = useState(null);
+  const [resuelve, setResuelve] = useState(null);
+  const pendiente = d?.cajeros.find(c => c.id === resuelve);
   const hacer = async (f, listo) => { try { await f(); await recargar(); listo?.(); } catch (e) { avisar(e.message, true); } };
   const agregar = e => { e.preventDefault(); const f = e.target; hacer(() => api('/api/admin/cajero', Object.fromEntries(new FormData(f))), () => { f.reset(); avisar('Cajero agregado'); }); };
   const clave = e => { e.preventDefault(); const f = e.target; hacer(() => api(`/api/admin/cajero/${cambia.id}/clave`, { clave: new FormData(f).get('clave') }), () => { setCambia(null); avisar('Contraseña cambiada'); }); };
   return <section className="tarjeta pila"><h2>Cajeros</h2><p className="suave">Ven las mesas, cobran y manejan el flujo de caja del día.</p>
-    {d?.cajeros.map(c => <div className="fila" key={c.id}><span><b>{c.nombre}</b><br /><span className="suave">{c.correo}</span></span>
-      <span className="grupo-botones"><button onClick={() => setCambia(c)}>Contraseña</button><button className="peligro" onClick={() => confirm(`¿Quitar a ${c.nombre}? Perderá el acceso de inmediato.`) && hacer(() => api(`/api/admin/cajero/${c.id}/quitar`, {}))}>Quitar</button></span></div>)}
+    {d?.cajeros.map(c => <div className="fila" key={c.id}><span><b>{c.nombre}</b><br /><span className="suave">{c.correo}</span>{c.pendientes.length > 0 && <span className="aviso-pendiente">{resumenPendientes(c.pendientes)}</span>}</span>
+      <span className="grupo-botones"><button onClick={() => setCambia(c)}>Contraseña</button>{c.pendientes.length > 0
+        ? <button className="primario" onClick={() => setResuelve(c.id)}>Resolver pendiente</button>
+        : <button className="peligro" onClick={() => confirm(`¿Quitar a ${c.nombre}? Perderá el acceso de inmediato.`) && hacer(() => api(`/api/admin/cajero/${c.id}/quitar`, {}))}>Quitar</button>}</span></div>)}
     {d?.cajeros.length === 0 && <p className="suave">Todavía no hay cajeros.</p>}
     <form className="pila" onSubmit={agregar}><label>Nombre<input name="nombre" maxLength="40" required /></label><label>Correo<input name="correo" type="email" maxLength="120" autoComplete="off" required /></label>
       <label>Contraseña (8 caracteres o más)<input name="clave" type="password" minLength="8" autoComplete="new-password" required /></label><button>Agregar cajero</button></form>
+    {pendiente?.pendientes.length > 0 && <Pendientes cajero={pendiente} recargar={recargar} avisar={avisar} cerrar={() => setResuelve(null)} />}
     {cambia && <Dialogo alCerrar={() => setCambia(null)}><h2>Contraseña de {cambia.nombre}</h2><form className="pila" onSubmit={clave}><label>Nueva contraseña<input name="clave" type="password" minLength="8" autoComplete="new-password" required /></label>
       <button className="primario">Guardar</button><button type="button" onClick={() => setCambia(null)}>Cancelar</button></form></Dialogo>}</section>;
 }

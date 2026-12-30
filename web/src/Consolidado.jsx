@@ -464,6 +464,12 @@ function Cierres({ cierres }) {
                       <span>Base</span>
                       <strong>{dinero(c.base)}</strong>
                     </div>
+                    {c.resuelto_motivo && (
+                      <p className="ng-resuelto">
+                        <strong>Resuelto por el dueño</strong>
+                        {c.contado == null && ' (caja cerrada sin contar)'}: {c.resuelto_motivo}
+                      </p>
+                    )}
                   </div>
                 </td>
                 <td data-label="Efectivo en caja">

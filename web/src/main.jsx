@@ -12,7 +12,7 @@ import Cocina from './Cocina.jsx';
 import Caja from './Caja.jsx';
 import { Ajustes, Categorias, Menu, Principal, Qr, Usuarios } from './Admin.jsx';
 import Consolidado from './Consolidado.jsx';
-import Efectivo, { GastosEntradas } from './Efectivo.jsx';
+import Efectivo, { GastosEntradas, PedirBase } from './Efectivo.jsx';
 import Gastos from './Gastos.jsx';
 import PuntoVenta from './PuntoVenta.jsx';
 import Mesero from './Mesero.jsx';
@@ -101,12 +101,16 @@ function Personal() {
   const imp = ruta.match(/^\/(ticket|recibo)\/(\d+)$/);
   if (imp) return imp[1] === 'ticket' ? <Ticket id={imp[2]} /> : <Recibo id={imp[2]} />;
   const pedir = ruta.match(/^\/mesero\/([\w-]+)$/);
-  if (pedir && s.rol !== 'cocina') return <Cliente token={pedir[1]} volver="/mesero" />;
+  const items = permitidas => permitidas.map(([r, [t, , , icono]]) => ({ ruta: r, titulo: t, icono }));
+  // El cajero escribe primero la base de su caja; hasta entonces no hay menú ni pantallas.
+  const conBase = vista => s.rol !== 'cajero' ? vista
+    : <PedirBase persona={s.persona}>{(lista, formulario) => lista ? vista : <Marco s={s} actual="" items={[]}>{formulario}</Marco>}</PedirBase>;
+  if (pedir && s.rol !== 'cocina') return conBase(<Cliente token={pedir[1]} volver="/mesero" />);
   const permitidas = Object.entries(RUTAS).filter(([, r]) => r[2].includes(s.rol)).map(([r, cfg]) => r === '/efectivo' && s.rol === 'caja' ? [r, ['Consolidado', Consolidado, ...cfg.slice(2)]]
       : r === '/caja' && s.rol === 'cajero' ? [r, ['Punto de venta', PuntoVenta, ...cfg.slice(2)]] : [r, cfg]);
   const [aqui, [titulo, Pantalla]] = permitidas.find(([r]) => r === ruta) || permitidas[0];
   document.title = `${titulo} · ${s.negocio}`;
-  return <Marco s={s} actual={aqui} items={permitidas.map(([r, [t, , , icono]]) => ({ ruta: r, titulo: t, icono }))}><Pantalla key={aqui} rol={s.rol} /></Marco>;
+  return conBase(<Marco s={s} actual={aqui} items={items(permitidas)}><Pantalla key={aqui} rol={s.rol} /></Marco>);
 }
 
 const ruta = location.pathname, mesa = ruta.match(/^\/m\/([\w-]+)$/);

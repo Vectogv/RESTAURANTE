@@ -94,6 +94,7 @@ COLUMNAS = [("platos", "chef", "INTEGER NOT NULL DEFAULT 0"), ("platos", "alerge
             ("turnos", "transf_contado", "INTEGER"), ("dinero", "quien", "TEXT"),
             ("dinero", "persona_tipo", "TEXT"), ("dinero", "persona_id", "INTEGER"),  # a quién del personal se le pagó
             ("turnos", "cajero_id", "INTEGER REFERENCES cajeros(id)"),
+            ("turnos", "resuelto", "TEXT"), ("turnos", "resuelto_motivo", "TEXT"),  # el dueño disolvió lo pendiente
             ("cuentas", "propina", "INTEGER NOT NULL DEFAULT 0"),
             ("pedidos", "anulado_por", "TEXT"), ("pedidos", "anulado_motivo", "TEXT"), ("pedidos", "anulado_en", "TEXT"),
             ("pedidos", "empezado", "TEXT"), ("pedidos", "listo_en", "TEXT"), ("pedidos", "entregado_en", "TEXT")]
@@ -571,7 +572,24 @@ def clave_nueva(d):
 @app.get("/api/admin/cajeros")
 @requiere("caja")
 def api_cajeros():
-    return jsonify(cajeros=[dict(c) for c in db().execute("SELECT id, nombre, correo FROM cajeros WHERE activo=1 ORDER BY nombre")])
+    return jsonify(cajeros=[{**dict(c), "pendientes": pendientes_cajero(c["id"])} for c in db().execute(
+        "SELECT id, nombre, correo FROM cajeros WHERE activo=1 ORDER BY nombre").fetchall()])
+
+
+def pendientes_cajero(cid):
+    """Lo que impide quitar a un cajero: su caja abierta y los cierres donde faltó dinero que el dueño no ha resuelto."""
+    pendientes = []
+    for t in db().execute("SELECT * FROM turnos WHERE cajero_id=? AND resuelto IS NULL ORDER BY id DESC", (cid,)).fetchall():
+        p = {"turno": t["id"], "abierto": t["abierto"], "cerrado": t["cerrado"]}
+        if t["cerrado"] is None:
+            q = cuadre(t)
+            pendientes.append({**p, "tipo": "abierta", "esperado": q["esperado"], "ventas": q["total_ventas"], "falta": 0, "falta_banco": 0})
+            continue
+        falta = max(0, (t["esperado"] or 0) - t["contado"]) if t["contado"] is not None else 0
+        banco = max(0, (t["transferencias"] or 0) - t["transf_contado"]) if t["transf_contado"] is not None else 0
+        if falta or banco:
+            pendientes.append({**p, "tipo": "faltante", "esperado": t["esperado"], "falta": falta, "falta_banco": banco})
+    return pendientes
 
 
 @app.post("/api/admin/cajero")
@@ -602,9 +620,35 @@ def api_clave_cajero(cid):
 @transaccion
 def api_quitar_cajero(cid):
     datos()
-    if db().execute("SELECT 1 FROM turnos WHERE cajero_id=? AND cerrado IS NULL", (cid,)).fetchone():
-        raise Error("No puedes quitar un cajero con caja abierta", 409)
+    pendientes = pendientes_cajero(cid)
+    if any(p["tipo"] == "abierta" for p in pendientes):
+        raise Error("No puedes quitar un cajero con caja abierta. Primero ciérrala o resuélvela con un motivo.", 409)
+    if pendientes:
+        raise Error("Este cajero tiene dinero faltante sin resolver. Resuélvelo con un motivo antes de quitarlo.", 409)
     db().execute("UPDATE cajeros SET activo=0 WHERE id=?", (cid,))
+    return jsonify(ok=True)
+
+
+@app.post("/api/admin/cajero/<int:cid>/resolver")
+@requiere("caja")
+@transaccion
+def api_resolver_pendiente(cid):
+    """El dueño disuelve un pendiente del cajero. Nada se borra: queda el motivo junto al cierre."""
+    d = datos()
+    turno, tipo = entero(d.get("turno"), 1, 2**31, "turno"), texto(d, "tipo", 10)
+    motivo = texto(d, "motivo", 200)
+    if len(motivo) < 5:
+        raise Error("Escribe el motivo con un poco más de detalle")
+    p = next((x for x in pendientes_cajero(cid) if x["turno"] == turno), None)
+    if not p or p["tipo"] != tipo:
+        raise Error("Ese pendiente cambió. Revísalo de nuevo.", 409)
+    if tipo == "abierta":
+        # Sin conteo queda en blanco: no se inventa que el dinero cuadró.
+        contado = None if d.get("contado") is None else entero(d["contado"], 0, 10**9, "efectivo contado")
+        q = cuadre(db().execute("SELECT * FROM turnos WHERE id=?", (turno,)).fetchone())
+        db().execute("UPDATE turnos SET cerrado=?, esperado=?, contado=?, transferencias=?, cerro=? WHERE id=?",
+                     (ahora(), q["esperado"], contado, q["por_metodo"]["Transferencia"], quien_soy(), turno))
+    db().execute("UPDATE turnos SET resuelto=?, resuelto_motivo=? WHERE id=?", (ahora(), motivo, turno))
     return jsonify(ok=True)
 
 
@@ -1487,6 +1531,11 @@ def api_gasto_foto_ver(gid):
 
 
 # ---------- consolidado ----------
+def diferencia_cierre(t):
+    """Lo que sobró o faltó; una caja que el dueño cerró sin contar no tiene diferencia."""
+    return 0 if t["contado"] is None else t["contado"] - (t["esperado"] or 0)
+
+
 def nombre_cajero_turno(cajero_id, nombre_cache):
     if cajero_id is None:
         return "Sin cajero"
@@ -1590,7 +1639,7 @@ def api_consolidado():
         if key not in por_cajero:
             por_cajero[key] = {"cajero_id": t["cajero_id"], "nombre": t["cajero_nombre"] or nombre_cajero_turno(t["cajero_id"], nombres),
                                "ventas": 0, "efectivo": 0, "transferencias": 0, "tarjetas": 0, "propinas": 0, "diferencia": 0, "cierres": 0}
-        dif = (t["contado"] or 0) - (t["esperado"] or 0)
+        dif = diferencia_cierre(t)
         por_cajero[key]["diferencia"] += dif
         por_cajero[key]["cierres"] += 1
 
@@ -1604,7 +1653,7 @@ def api_consolidado():
                          "ventas": q["total_ventas"], "propinas": q["propinas"],
                          "transferencias": q["por_metodo"]["Transferencia"]})
 
-    diferencia = sum((t["contado"] or 0) - (t["esperado"] or 0) for t in cierres)
+    diferencia = sum(diferencia_cierre(t) for t in cierres)
     ganancia = ventas - costo_platos - gastos_caja - gastos_fijos
     return jsonify(
         periodo=periodo, desde=str(desde), hasta=str(hasta),
@@ -1616,6 +1665,7 @@ def api_consolidado():
         cierres=[{"id": t["id"], "cajero": t["cajero_nombre"] or nombre_cajero_turno(t["cajero_id"], nombres),
                   "abierto": t["abierto"], "cerrado": t["cerrado"], "base": t["base"], "esperado": t["esperado"],
                   "contado": t["contado"], "transferencias": t["transferencias"], "transf_contado": t["transf_contado"],
+                  "resuelto_motivo": t["resuelto_motivo"],
                   "total_ventas": cuadre(t)["total_ventas"], "propinas": cuadre(t)["propinas"]} for t in cierres])
 
 
