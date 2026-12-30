@@ -2243,3 +2243,9 @@
   .fc-raiz .fc-medio-ventas .fc-movimiento { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 44px; }
   .fc-raiz .fc-medio-ventas .fc-mov-importe small { max-width: 14ch; }
 }
+
+/* Falta, sobra o cuadra mientras se cuenta. Guarda su espacio para que el formulario no salte. */
+.fc-raiz .fc-cuenta-viva {
+  display: block;
+  min-height: 1.9rem;
+}

@@ -100,7 +100,13 @@ export function useConsulta(url, enVivo) {
   const turno = useRef(0);
   const cargar = async () => {
     const t = ++turno.current;  // descarta respuestas viejas que lleguen tarde
-    try { const d = await api(url); if (t === turno.current) { ultimas.set(url, d); setDatos(d); setError(null); } }
+    try {
+      let d = await api(url);
+      if (t !== turno.current) return;
+      const antes = ultimas.get(url);
+      if (antes && JSON.stringify(antes) === JSON.stringify(d)) d = antes;  // nada cambió: la pantalla no se vuelve a dibujar
+      ultimas.set(url, d); setDatos(d); setError(null);
+    }
     catch (e) { if (t === turno.current) setError(e); }
   };
   useEffect(() => {

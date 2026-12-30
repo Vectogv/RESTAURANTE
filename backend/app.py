@@ -1,4 +1,5 @@
 """Sistema de restaurante: menú por QR, tickets de cocina y caja."""
+import gzip
 import os
 import re
 import secrets
@@ -8,7 +9,7 @@ import threading
 import time
 from statistics import median
 from datetime import date, datetime, timedelta
-from functools import wraps
+from functools import lru_cache, wraps
 
 import segno
 from flask import Flask, Response, g, jsonify, request, send_from_directory, session
@@ -263,7 +264,10 @@ def iniciar():
         if col not in [x["name"] for x in c.execute(f"PRAGMA table_info({tabla})")]:
             c.execute(f"ALTER TABLE {tabla} ADD COLUMN {col} {tipo}")
     c.execute("DROP INDEX IF EXISTS un_turno_abierto")
-    for tabla, col in (("cuentas", "turno_id"), ("dinero", "turno_id"), ("pagos", "cuenta_id")):
+    # Sin estos índices cada pantalla recorre toda la historia y el sistema se vuelve más lento cada mes
+    for tabla, col in (("cuentas", "turno_id"), ("cuentas", "cerrada"), ("dinero", "turno_id"), ("dinero", "creado"), ("pagos", "cuenta_id"),
+                       ("items", "pedido_id"), ("items", "plato_id"), ("pedidos", "cuenta_id"), ("pedidos", "estado"), ("pedidos", "creado"),
+                       ("turnos", "cajero_id")):
         c.execute(f"CREATE INDEX IF NOT EXISTS por_{tabla}_{col} ON {tabla}({col})")
     c.execute("CREATE UNIQUE INDEX IF NOT EXISTS un_turno_abierto_por_cajero ON turnos(cajero_id) WHERE cerrado IS NULL AND cajero_id IS NOT NULL")
     c.execute("CREATE UNIQUE INDEX IF NOT EXISTS un_gasto_mensual_por_serie ON gastos(serie, mes) WHERE serie IS NOT NULL")
@@ -426,12 +430,18 @@ def pedidos_con_items(where, args=()):
         "p.anulado_por, p.anulado_motivo, p.anulado_en, p.empezado FROM pedidos p "
         "JOIN cuentas c ON c.id=p.cuenta_id JOIN mesas m ON m.id=c.mesa_id LEFT JOIN meseros w ON w.id=p.mesero_id "
         f"WHERE {where} ORDER BY p.id", args).fetchall()
-    out = []
-    for p in filas:
-        its = [dict(i) for i in db().execute(
-            "SELECT plato_id, nombre, precio, cantidad, nota FROM items WHERE pedido_id=? ORDER BY id", (p["id"],))]
-        out.append({**dict(p), "items": its, "total": sum(i["precio"] * i["cantidad"] for i in its)})
-    return out
+    out = {p["id"]: {**dict(p), "items": [], "total": 0} for p in filas}
+    # Los platos de todos los pedidos en una sola consulta (de a 500, el límite de SQLite es mayor)
+    ids = list(out)
+    for n in range(0, len(ids), 500):
+        lote = ids[n:n + 500]
+        for i in db().execute("SELECT pedido_id, plato_id, nombre, precio, cantidad, nota FROM items "
+                              f"WHERE pedido_id IN ({','.join('?' * len(lote))}) ORDER BY id", lote):
+            p, i = out[i["pedido_id"]], dict(i)
+            del i["pedido_id"]
+            p["items"].append(i)
+            p["total"] += i["precio"] * i["cantidad"]
+    return list(out.values())
 
 
 def total_cuenta(cuenta_id):
@@ -610,8 +620,8 @@ def api_mesero():
         ventas=[dict(v) for v in db().execute(
             "SELECT m.id, m.nombre, COUNT(DISTINCT p.id) AS pedidos, SUM(i.precio*i.cantidad) AS total FROM pedidos p "
             "JOIN items i ON i.pedido_id=p.id JOIN cuentas c ON c.id=p.cuenta_id JOIN mesas m ON m.id=c.mesa_id "
-            "WHERE p.atiende_id=? AND p.estado<>'anulado' AND p.creado LIKE ? GROUP BY m.id ORDER BY m.id",
-            (w["id"], ahora()[:10] + "%"))] if w else None,
+            "WHERE p.atiende_id=? AND p.estado<>'anulado' AND p.creado GLOB ? GROUP BY m.id ORDER BY m.id",
+            (w["id"], ahora()[:10] + "*"))] if w else None,
         mesas=[dict(m) for m in db().execute(
             "SELECT m.id, m.nombre, m.token, c.id IS NOT NULL AS ocupada FROM mesas m "
             "LEFT JOIN cuentas c ON c.mesa_id=m.id AND c.cerrada IS NULL WHERE m.activa=1 AND " + mias + " ORDER BY m.id", args)],
@@ -625,8 +635,8 @@ def api_meseros():
         "SELECT w.id, w.nombre, w.activo, COUNT(DISTINCT p.id) AS hoy, COALESCE(SUM(i.precio*i.cantidad),0) AS ventas, "
         "(SELECT GROUP_CONCAT(nombre, ', ') FROM mesas WHERE mesero_id=w.id AND activa=1) AS mesas "
         "FROM meseros w LEFT JOIN pedidos p ON p.atiende_id=w.id "
-        "AND p.estado<>'anulado' AND p.creado LIKE ? LEFT JOIN items i ON i.pedido_id=p.id "
-        "GROUP BY w.id HAVING w.activo=1 OR hoy > 0 ORDER BY w.activo DESC, w.nombre", (ahora()[:10] + "%",))])
+        "AND p.estado<>'anulado' AND p.creado GLOB ? LEFT JOIN items i ON i.pedido_id=p.id "
+        "GROUP BY w.id HAVING w.activo=1 OR hoy > 0 ORDER BY w.activo DESC, w.nombre", (ahora()[:10] + "*",))])
 
 
 @app.post("/api/admin/mesero")
@@ -793,22 +803,23 @@ def api_quitar_aseador(aid):
 @requiere("caja", "cajero")
 @lectura
 def api_caja():
-    mesas = []
+    mesas, por_cuenta = [], {}
+    for p in pedidos_con_items("c.cerrada IS NULL"):
+        por_cuenta.setdefault(p["cuenta_id"], []).append(p)
     for m in db().execute(
             "SELECT m.id, m.nombre, m.token, m.mesero_id, w.nombre AS mesero, c.id AS cuenta, c.abierta FROM mesas m "
             "LEFT JOIN meseros w ON w.id=m.mesero_id LEFT JOIN cuentas c ON c.mesa_id=m.id AND c.cerrada IS NULL "
             "WHERE m.activa=1 OR c.id IS NOT NULL ORDER BY m.id").fetchall():
-        mesas.append({**dict(m),
-                      "pedidos": pedidos_con_items("p.cuenta_id=?", (m["cuenta"],)) if m["cuenta"] else [],
-                      "total": total_cuenta(m["cuenta"]) if m["cuenta"] else 0})
-    hoy = datetime.now().strftime("%Y-%m-%d") + "%"
+        pedidos = por_cuenta.get(m["cuenta"], [])
+        mesas.append({**dict(m), "pedidos": pedidos, "total": sum(p["total"] for p in pedidos if p["estado"] != "anulado")})
+    hoy = datetime.now().strftime("%Y-%m-%d") + "*"
     ventas = [dict(v) for v in db().execute(
         "SELECT c.id, m.nombre AS mesa, c.cerrada, c.metodo, c.total, c.propina FROM cuentas c "
-        "JOIN mesas m ON m.id=c.mesa_id WHERE c.cerrada LIKE ? AND c.metodo<>'Anulada' ORDER BY c.cerrada DESC", (hoy,))]
+        "JOIN mesas m ON m.id=c.mesa_id WHERE c.cerrada GLOB ? AND c.metodo<>'Anulada' ORDER BY c.cerrada DESC", (hoy,))]
     por = {k: 0 for k in METODOS}
     for x in db().execute(
             "SELECT pa.metodo, SUM(pa.monto) AS s FROM pagos pa JOIN cuentas c ON c.id=pa.cuenta_id "
-            "WHERE c.cerrada LIKE ? AND c.metodo<>'Anulada' GROUP BY pa.metodo", (hoy,)):
+            "WHERE c.cerrada GLOB ? AND c.metodo<>'Anulada' GROUP BY pa.metodo", (hoy,)):
         if x["metodo"] in por:
             por[x["metodo"]] = x["s"]
     t = turno_abierto() if session["rol"] == "cajero" else None
@@ -964,13 +975,13 @@ def api_cuenta(cid):
 @requiere("caja")
 @lectura
 def api_inicio():
-    hoy = ahora()[:10] + "%"
+    hoy = ahora()[:10] + "*"
     def uno(sql, *a):
         return db().execute(sql, a).fetchone()[0]
     return jsonify(
-        pedidos_hoy=uno("SELECT COUNT(*) FROM pedidos WHERE estado<>'anulado' AND creado LIKE ?", hoy),
+        pedidos_hoy=uno("SELECT COUNT(*) FROM pedidos WHERE estado<>'anulado' AND creado GLOB ?", hoy),
         ventas_hoy=uno("SELECT COALESCE(SUM(i.precio*i.cantidad),0) FROM items i JOIN pedidos p ON p.id=i.pedido_id "
-                       "JOIN cuentas c ON c.id=p.cuenta_id WHERE p.estado<>'anulado' AND c.metodo<>'Anulada' AND c.cerrada LIKE ?", hoy),
+                       "JOIN cuentas c ON c.id=p.cuenta_id WHERE p.estado<>'anulado' AND c.metodo<>'Anulada' AND c.cerrada GLOB ?", hoy),
         mesas_ocupadas=uno("SELECT COUNT(DISTINCT mesa_id) FROM cuentas WHERE cerrada IS NULL"),
         mesas_total=uno("SELECT COUNT(*) FROM mesas m WHERE activa=1 OR EXISTS(SELECT 1 FROM cuentas c WHERE c.mesa_id=m.id AND c.cerrada IS NULL)"),
         platos=[dict(p) for p in db().execute(f"SELECT * FROM platos WHERE activo=1 ORDER BY {ORDEN}")],
@@ -992,10 +1003,10 @@ def api_pedidos_dia():
         dia = str(date.fromisoformat(request.args.get("dia") or ahora()[:10]))
     except ValueError:
         raise Error("Fecha inválida")
-    where = "p.creado LIKE ?"
+    where = "p.creado GLOB ?"
     if dia == ahora()[:10]:
-        where = "(p.creado LIKE ? OR p.estado IN ('nuevo','preparando','listo'))"
-    return jsonify(dia=dia, pedidos=pedidos_con_items(where, (dia + "%",))[::-1])
+        where = "(p.creado GLOB ? OR p.estado IN ('nuevo','preparando','listo'))"
+    return jsonify(dia=dia, pedidos=pedidos_con_items(where, (dia + "*",))[::-1])
 
 
 @app.post("/api/admin/categoria")
@@ -1422,8 +1433,8 @@ def api_efectivo():
     t = turno_abierto() if session["rol"] == "cajero" else None
     if session["rol"] == "cajero":
         cierres = [dict(x) for x in db().execute(
-            "SELECT * FROM turnos WHERE cerrado IS NOT NULL AND cajero_id=? AND cerrado LIKE ? ORDER BY id DESC LIMIT 30",
-            (session["persona"], ahora()[:10] + "%")).fetchall()]
+            "SELECT * FROM turnos WHERE cerrado IS NOT NULL AND cajero_id=? AND cerrado GLOB ? ORDER BY id DESC LIMIT 30",
+            (session["persona"], ahora()[:10] + "*")).fetchall()]
     else:
         cierres = [dict(x) for x in db().execute(
             "SELECT t.*, c.nombre AS cajero_nombre FROM turnos t LEFT JOIN cajeros c ON c.id=t.cajero_id "
@@ -1432,7 +1443,7 @@ def api_efectivo():
     return jsonify(
         turno={**dict(t), **cuadre(t), "minutos": minutos_turno(t), "cobros": cobros_turno(t["id"])} if t else None,
         sin_turno=db().execute("SELECT COALESCE(SUM(total),0) FROM cuentas WHERE metodo<>'Anulada' AND turno_id IS NULL "
-                               "AND cerrada LIKE ?", (ahora()[:10] + "%",)).fetchone()[0],
+                               "AND cerrada GLOB ?", (ahora()[:10] + "*",)).fetchone()[0],
         base_asignada=db().execute("SELECT base FROM cajeros WHERE id=?", (session["persona"],)).fetchone()[0] if session["rol"] == "cajero" else None,
         cierres=cierres_con_cuadre)
 
@@ -1899,9 +1910,11 @@ def api_consolidado():
         por_cajero[key]["diferencia"] += dif
         por_cajero[key]["diferencia_banco"] += diferencia_banco(t)
         por_cajero[key]["sin_contar"] += sin_contar(t)
-        no_llego, rechazado = rechazos(t["id"])
-        por_cajero[key]["no_llegaron"] += no_llego
-        por_cajero[key]["rechazados"] += rechazado
+        t["no_llegaron"], t["rechazados"] = rechazos(t["id"])
+        por_cajero[key]["no_llegaron"] += t["no_llegaron"]
+        por_cajero[key]["rechazados"] += t["rechazados"]
+        q = cuadre(t)
+        t.update(total_ventas=q["total_ventas"], propinas=q["propinas"], retiros=sum(m["monto"] for m in q["movimientos"] if m["tipo"] == "retiro"))
         por_cajero[key]["cierres"] += 1
 
     abiertas = []
@@ -1931,10 +1944,8 @@ def api_consolidado():
                   "abierto": t["abierto"], "cerrado": t["cerrado"], "base": t["base"], "esperado": t["esperado"],
                   "contado": t["contado"], "transferencias": t["transferencias"], "transf_contado": t["transf_contado"],
                   "resuelto_motivo": t["resuelto_motivo"] if t["resuelto"] else None,
-                  **{k: t[k] for k in ("base_asignada", "mesas_sin_cobrar", "entrega_a", "queda", "recibido", "recibido_en")},
-                  "no_llegaron": rechazos(t["id"])[0], "rechazados": rechazos(t["id"])[1],
-                  "retiros": sum(m["monto"] for m in cuadre(t)["movimientos"] if m["tipo"] == "retiro"),
-                  "total_ventas": cuadre(t)["total_ventas"], "propinas": cuadre(t)["propinas"]} for t in cierres])
+                  **{k: t[k] for k in ("base_asignada", "mesas_sin_cobrar", "entrega_a", "queda", "recibido", "recibido_en",
+                                        "no_llegaron", "rechazados", "retiros", "total_ventas", "propinas")}} for t in cierres])
 
 
 # ---------- resumen del dueño ----------
@@ -2076,11 +2087,44 @@ def api_meta_cocina():
 
 
 # ---------- interfaz React ya compilada (uso local) ----------
+@lru_cache(maxsize=16)
+def archivo_comprimido(ruta, _modificado):
+    with open(ruta, "rb") as f:
+        return gzip.compress(f.read(), 9)
+
+
+@app.after_request
+def comprimir(r):
+    """Textos comprimidos: pesan 4 o 5 veces menos y cargan antes con poca señal."""
+    if r.status_code != 200 or r.mimetype not in ("application/json", "text/javascript", "application/javascript", "text/css"):
+        return r
+    r.vary.add("Accept-Encoding")
+    if not request.accept_encodings["gzip"] or r.headers.get("Content-Encoding") or "Range" in request.headers:
+        return r
+    if r.direct_passthrough:
+        ruta = os.path.join(WEB, request.path.lstrip("/"))
+        cuerpo = archivo_comprimido(ruta, os.path.getmtime(ruta))
+        r.direct_passthrough = False
+    elif len(r.get_data()) > 1000:
+        cuerpo = gzip.compress(r.get_data(), 5)
+    else:
+        return r
+    r.set_data(cuerpo)
+    r.headers["Content-Encoding"] = "gzip"
+    if r.headers.get("ETag"):
+        r.set_etag(r.get_etag()[0], weak=True)
+    return r
+
+
 @app.get("/", defaults={"ruta": ""})
 @app.get("/<path:ruta>")
 def interfaz(ruta):
     if ruta.startswith("api/"):
         raise Error("No existe", 404)
+    if ruta.startswith("assets/"):  # su nombre cambia con el contenido: el aparato los guarda y no los vuelve a pedir
+        r = send_from_directory(WEB, ruta, max_age=31536000)
+        r.cache_control.immutable = True
+        return r
     if ruta and os.path.isfile(os.path.join(WEB, ruta)):
         return send_from_directory(WEB, ruta)
     return send_from_directory(WEB, "index.html", max_age=0)

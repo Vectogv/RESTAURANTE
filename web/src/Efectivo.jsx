@@ -898,13 +898,21 @@ function CerrarCaja({ turno, enviar, ocupado }) {
   const hayTransferencias = transferencias > 0;
   // Lo esperado cuando se escribió cada conteo: si después entra otro movimiento, hay que volver a contar.
   const visto = useRef({});
+  // Lo que se va escribiendo, para decir al instante si falta o sobra.
+  const [escrito, setEscrito] = useState({});
+  const valor = nombre => (escrito[nombre] ? dinero(escrito[nombre]) : null);
+  const contado = valor('contado');
+  const llegaron = valor('transferencias');
+  const queda = valor('queda') ?? 0;
   const anotar = e => {
+    const { name, value } = e.target;
+    setEscrito(antes => ({ ...antes, [name]: value }));
     if (e.target.name === 'contado') visto.current.visto = turno.esperado;
     else if (e.target.name === 'transferencias') visto.current.visto_transferencias = transferencias;
   };
 
   return (
-    <form className="fc-panel fc-pila fc-cierre" onInput={anotar} onSubmit={e => enviar(e, visto.current)}>
+    <form className="fc-panel fc-pila fc-cierre" onInput={anotar} onReset={() => setEscrito({})} onSubmit={e => enviar(e, visto.current)}>
       <div className="fc-pila-corta">
         <Titulo icono={LockKeyhole}>Cerrar caja</Titulo>
         <p className="fc-ayuda">
@@ -925,6 +933,9 @@ function CerrarCaja({ turno, enviar, ocupado }) {
           <span className="fc-campo-ayuda">
             Efectivo esperado <strong>{importe(turno.esperado)}</strong>
           </span>
+          <span className="fc-cuenta-viva" aria-live="polite">
+            {contado != null && <Resultado esperado={turno.esperado} contado={contado} />}
+          </span>
         </label>
 
         {hayTransferencias && (
@@ -940,6 +951,9 @@ function CerrarCaja({ turno, enviar, ocupado }) {
             <span className="fc-campo-ayuda">
               Transferencias esperadas <strong>{importe(turno.por_metodo.Transferencia)}</strong>. Revisa en el banco.
             </span>
+            <span className="fc-cuenta-viva" aria-live="polite">
+              {llegaron != null && <Resultado esperado={transferencias} contado={llegaron} />}
+            </span>
           </label>
         )}
 
@@ -947,6 +961,11 @@ function CerrarCaja({ turno, enviar, ocupado }) {
           Queda en la caja (COP)
           <input {...CAMPO_PESOS} name="queda" placeholder="0" disabled={ocupado} />
           <span className="fc-campo-ayuda">Déjalo vacío si entregas todo.</span>
+          <span className="fc-cuenta-viva" aria-live="polite">
+            {contado != null && (queda > contado
+              ? <span className="fc-resultado fc-falta"><CircleAlert size={15} aria-hidden="true" />Solo contaste {pesos(contado)}</span>
+              : <span className="fc-campo-ayuda">Entregas <strong>{pesos(contado - queda)}</strong></span>)}
+          </span>
         </label>
         <label>
           ¿A quién le entregas el dinero?
@@ -1239,9 +1258,8 @@ export default function Efectivo() {
         ? dinero(campos.get('transferencias'))
         : undefined;
 
-      const pregunta = hayTransferencias
-        ? `¿Cerrar la caja con ${pesos(contado)} en efectivo y ${pesos(transferencias)} recibidos en el banco?`
-        : `¿Cerrar la caja con ${pesos(contado)} contados?`;
+      const pregunta = `¿Cerrar la caja?\n\nEfectivo contado: ${pesos(contado)}. ${cuadro(contado - turno.esperado)}.${hayTransferencias
+        ? `\nTransferencias en el banco: ${pesos(transferencias)}. ${cuadro(transferencias - turno.por_metodo.Transferencia)}.` : ''}`;
 
       if (!window.confirm(pregunta)) return;
 

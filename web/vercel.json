@@ -1,6 +1,23 @@
 {
   "rewrites": [
-    { "source": "/api/:ruta*", "destination": "https://servidor-production-2db30264.up.railway.app/api/:ruta*" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    {
+      "source": "/api/:ruta*",
+      "destination": "https://servidor-production-2db30264.up.railway.app/api/:ruta*"
+    },
+    {
+      "source": "/((?!api/|assets/).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
   ]
 }
