@@ -38,7 +38,7 @@ function Cuenta({ m, mesas, meseros, admin, recargar, cerrar, avisar }) {
 }
 
 export default function Caja({ rol }) {
-  const [d, recargar, error] = useConsulta('/api/caja', 4000);
+  const [d, recargar, error] = useConsulta('/api/caja', true);
   const [abierta, setAbierta] = useState(null);
   const [aviso, avisar] = useAviso();
   if (!d) return <main>{error ? error.message : 'Cargando…'}</main>;

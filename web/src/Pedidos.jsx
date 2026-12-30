@@ -8,7 +8,7 @@ const SIGUIENTE = { nuevo: 'Empezar', preparando: 'Marcar listo', listo: 'Entreg
 export default function Pedidos() {
   const [dia, setDia] = useState('');
   const [filtro, setFiltro] = useState(null);
-  const [d, recargar, error] = useConsulta('/api/admin/pedidos?dia=' + dia, 4000);
+  const [d, recargar, error] = useConsulta('/api/admin/pedidos?dia=' + dia, true);
   const [aviso, avisar] = useAviso();
   const [ocupado, setOcupado] = useState(null);
   const cargado = !!d;

@@ -68,7 +68,7 @@ function Conteo({ d, listo, cancelar, avisar }) {
 }
 
 export default function Inventario() {
-  const [d, recargar, error] = useConsulta('/api/admin/insumos', 15000);
+  const [d, recargar, error] = useConsulta('/api/admin/insumos', true);
   const [dlg, setDlg] = useState(null);
   const [conteo, setConteo] = useState(false);
   const [filtro, setFiltro] = useState('');

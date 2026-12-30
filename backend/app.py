@@ -4,6 +4,7 @@ import re
 import secrets
 import socket
 import sqlite3
+import threading
 import time
 from statistics import median
 from datetime import date, datetime, timedelta
@@ -149,8 +150,44 @@ def transaccion(f):
         db().execute("BEGIN IMMEDIATE")
         r = f(*a, **k)
         db().execute("COMMIT")
+        if request.method == "POST":  # algunas consultas también escriben; avisar por ellas sería un ciclo sin fin
+            avisar_cambio()
         return r
     return w
+
+
+# ---------- tiempo real ----------
+# Las pantallas dejan una petición esperando y el servidor la responde apenas alguien guarda algo.
+# Funciona con un solo proceso, que es como corre este sistema.
+ARRANQUE = secrets.token_hex(4)
+ESPERA_SEG, ESPERAS_MAX, HILOS = 25, 90, 120
+cambio, cambios, esperando = threading.Condition(), 0, 0
+
+
+def avisar_cambio():
+    global cambios
+    with cambio:
+        cambios += 1
+        cambio.notify_all()
+
+
+@app.get("/api/cambio")
+def api_cambio():
+    """Responde cuando la versión deja de ser `v`. No trae datos, solo avisa; si hay demasiados esperando, responde ya."""
+    global esperando
+    v = request.args.get("v", "")
+    actual = lambda: f"{ARRANQUE}-{cambios}"
+    with cambio:
+        lleno = esperando >= ESPERAS_MAX
+        if v == actual() and not lleno and request.args.get("ya") != "1":
+            esperando += 1
+            try:
+                cambio.wait_for(lambda: v != actual(), ESPERA_SEG)
+            finally:
+                esperando -= 1
+        r = jsonify(v=actual(), lleno=lleno)
+    r.headers["Cache-Control"] = "no-store"
+    return r
 
 
 def cfg(clave, defecto=""):
@@ -1829,4 +1866,4 @@ if __name__ == "__main__":
         print(f"    Dueño (caja): {DEMO[0]}  contraseña: {'la de DUENO_CLAVE' if os.environ.get('DUENO_CLAVE') else DEMO[1]}")
         print(f"    Cocina, PIN:  {pines['cocina']}\n")
     print("  Deja esta ventana abierta. Ctrl+C para apagar.\n", flush=True)
-    serve(app, host="0.0.0.0", port=PUERTO, threads=12)
+    serve(app, host="0.0.0.0", port=PUERTO, threads=HILOS, connection_limit=600)

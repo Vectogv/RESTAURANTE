@@ -29,7 +29,7 @@ const SIGUIENTE = {
 };
 
 export default function Cocina() {
-  const [datos, recargar, error] = useConsulta('/api/cocina', 3000);
+  const [datos, recargar, error] = useConsulta('/api/cocina', true);
   const [aviso, avisar] = useAviso();
   const [sonido, setSonido] = useState(false);
   const [ocupado, setOcupado] = useState(null);

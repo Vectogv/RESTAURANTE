@@ -475,6 +475,32 @@ class Pruebas(unittest.TestCase):
         self.assertEqual(c2.post("/api/admin/efectivo/cerrar", json={"contado": 52000}).status_code, 200)
         self.assertEqual(self.caja.post(f"/api/admin/cajero/{cid}/quitar", json={}).status_code, 200)
 
+    def test_tiempo_real(self):
+        """Quien espera se entera apenas alguien guarda; leer o fallar no avisa."""
+        import threading, time
+        def version(v="", **k):
+            return a.app.test_client().get("/api/cambio", query_string={"v": v, **k}).json
+        v = version()["v"]
+        self.assertEqual(version(v, ya=1)["v"], v)
+        self.caja.get("/api/admin/gastos?mes=2026-12"); self.caja.get("/api/admin/consolidado?periodo=dia")
+        self.caja.post("/api/admin/aseador", json={"nombre": ""})
+        self.assertEqual(version(v, ya=1)["v"], v)
+        r = []
+        h = threading.Thread(target=lambda: r.append((version(v)["v"], time.time())))
+        h.start(); time.sleep(.3)
+        self.assertEqual(r, [])  # sigue esperando
+        t = time.time()
+        self.caja.post("/api/admin/aseador", json={"nombre": "Aviso"})
+        h.join(3)
+        self.assertNotEqual(r[0][0], v)
+        self.assertLess(r[0][1] - t, 1)
+        self.assertEqual(a.esperando, 0)
+        a.ESPERAS_MAX, antes = 0, a.ESPERAS_MAX
+        try:
+            self.assertTrue(version(r[0][0])["lleno"])  # lleno: responde sin esperar
+        finally:
+            a.ESPERAS_MAX = antes
+
     def test_pendientes_del_cajero(self):
         """Con la caja abierta o dinero faltante no se quita; el dueño lo resuelve con motivo."""
         pia = self.nuevo_cajero("Pia")

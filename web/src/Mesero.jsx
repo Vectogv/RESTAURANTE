@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api, pesos, useAviso, useConsulta } from './comun.jsx';
 
 export default function Mesero() {
-  const [d, recargar, error] = useConsulta('/api/mesero', 4000);
+  const [d, recargar, error] = useConsulta('/api/mesero', true);
   const [aviso, avisar] = useAviso();
   const [ocupado, setOcupado] = useState(null);
   if (!d) return <main>{error ? error.message : 'Cargando…'}</main>;

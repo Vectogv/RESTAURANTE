@@ -11,7 +11,7 @@ const Dato = ({ t, v, children }) => <div className="tarjeta"><h2>{t}</h2><b cla
 
 export default function Resumen() {
   const [[desde, hasta], setRango] = useState([hace(0), hace(0)]);
-  const [d, , error] = useConsulta(`/api/admin/resumen?desde=${desde}&hasta=${hasta}`, 10000);
+  const [d, , error] = useConsulta(`/api/admin/resumen?desde=${desde}&hasta=${hasta}`, true);
   const conPedidos = d?.mesas.filter(m => m.pedidos) ?? [];
   return <main className="pila"><h1>Reportes</h1>
     <div className="tarjeta pila"><div className="grupo-botones">{PERIODOS.map(([t, a, b]) => {

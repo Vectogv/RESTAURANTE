@@ -35,8 +35,44 @@ export async function api(url, cuerpo) {
 
 const ultimas = new Map();  // lo último visto de cada consulta: al volver a una pantalla no aparece vacía
 
-/** Consulta url cada ms. Devuelve [datos, recargar, error]. */
-export function useConsulta(url, ms) {
+/* Tiempo real: una sola petición por pestaña queda esperando en el servidor y vuelve apenas alguien guarda algo.
+   Entonces se actualizan todas las consultas abiertas. Cada 30 s se repasan por si acaso (minutos, cambio de día). */
+const oyentes = new Set();
+const REPASO = 30000;
+let escuchando = false;
+let despertar = () => {};
+const pausa = ms => new Promise(listo => { const t = setTimeout(listo, ms); despertar = () => { clearTimeout(t); listo(); }; });
+const repartir = () => oyentes.forEach(f => f());
+
+async function escuchar() {
+  if (escuchando) return;
+  escuchando = true;
+  let version = '', caido = false;
+  while (oyentes.size) {
+    try {
+      // Una pestaña tapada no se queda esperando: el navegador permite pocas conexiones a la vez.
+      const r = await fetch(`/api/cambio?v=${version}${document.hidden ? '&ya=1' : ''}`, { cache: 'no-store', signal: AbortSignal.timeout?.(40000) });
+      if (!r.ok) throw new Error();
+      const d = await r.json();
+      if (caido || d.v !== version) repartir();  // también la primera vez: algo pudo cambiar mientras abría
+      version = d.v; caido = false;
+      if (document.hidden) await pausa(8000);
+      else if (d.lleno) await pausa(4000);
+      else await pausa(250);
+    } catch {
+      if (!caido) repartir();  // así cada pantalla muestra que no hay conexión
+      caido = true;
+      await pausa(3000);
+    }
+  }
+  escuchando = false;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { despertar(); repartir(); } });
+window.addEventListener('online', () => { despertar(); repartir(); });
+window.addEventListener('offline', repartir);  // sin WiFi, que se vea el aviso de una vez
+
+/** Consulta url. Con enVivo se actualiza sola apenas algo cambia. Devuelve [datos, recargar, error]. */
+export function useConsulta(url, enVivo) {
   const [datos, setDatos] = useState(() => ultimas.get(url) ?? null);
   const [error, setError] = useState(null);
   const turno = useRef(0);
@@ -46,10 +82,12 @@ export function useConsulta(url, ms) {
     catch (e) { if (t === turno.current) setError(e); }
   };
   useEffect(() => {
-    let vivo = true, reloj;
-    (async function vuelta() { await cargar(); if (vivo && ms) reloj = setTimeout(vuelta, ms); })();
-    return () => { vivo = false; clearTimeout(reloj); turno.current++; };
-  }, [url, ms]);
+    cargar();
+    if (!enVivo) return () => { turno.current++; };
+    const reloj = setInterval(() => { if (!document.hidden) cargar(); }, REPASO);
+    oyentes.add(cargar); escuchar();
+    return () => { oyentes.delete(cargar); clearInterval(reloj); turno.current++; };
+  }, [url, Boolean(enVivo)]);
   return [datos, cargar, error];
 }
 

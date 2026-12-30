@@ -99,7 +99,7 @@ function useCarta(platos, recargar) {
 }
 
 export function Principal() {
-  const [d, recargar, error] = useConsulta('/api/admin/inicio', 4000);
+  const [d, recargar, error] = useConsulta('/api/admin/inicio', true);
   const c = useCarta(d?.platos ?? [], recargar);
   if (!d) return <main>{error ? error.message : 'Cargando…'}</main>;
   return <><Inicio d={d} alternar={c.alternar} editar={c.editar} quitar={c.quitar} agregar={c.agregar} />{c.extras}</>;
@@ -109,7 +109,7 @@ const agrupar = platos => [...Map.groupBy(platos, p => p.categoria.trim())];
 const guardarOrden = grupos => api('/api/admin/orden', { ids: grupos.flatMap(([, l]) => l.map(p => p.id)) });
 
 export function Menu() {
-  const [d, recargar, error] = useConsulta('/api/admin', 10000);
+  const [d, recargar, error] = useConsulta('/api/admin', true);
   const [cual, setCual] = useState(null);
   const c = useCarta(d?.platos ?? [], recargar);
   if (!d) return <main>{error ? error.message : 'Cargando…'}</main>;
@@ -135,7 +135,7 @@ export function Menu() {
 }
 
 export function Categorias() {
-  const [d, recargar, error] = useConsulta('/api/admin', 10000);
+  const [d, recargar, error] = useConsulta('/api/admin', true);
   const [edita, setEdita] = useState(null);
   const [aviso, avisar] = useAviso();
   if (!d) return <main>{error ? error.message : 'Cargando…'}</main>;
@@ -218,7 +218,7 @@ export function Ajustes() {
 }
 
 function Aseadores({ avisar }) {
-  const [d, recargar] = useConsulta('/api/personal');
+  const [d, recargar] = useConsulta('/api/personal', true);
   const lista = d?.personal.filter(p => p.tipo === 'aseador');
   const hacer = async (f, listo) => { try { await f(); await recargar(); listo?.(); } catch (e) { avisar(e.message, true); } };
   const agregar = e => { e.preventDefault(); const f = e.target; hacer(() => api('/api/admin/aseador', Object.fromEntries(new FormData(f))), () => { f.reset(); avisar('Aseador agregado'); }); };
@@ -266,7 +266,7 @@ function Pendientes({ cajero, recargar, avisar, cerrar }) {
 }
 
 function Cajeros({ avisar }) {
-  const [d, recargar] = useConsulta('/api/admin/cajeros');
+  const [d, recargar] = useConsulta('/api/admin/cajeros', true);
   const [cambia, setCambia] = useState(null);
   const [resuelve, setResuelve] = useState(null);
   const pendiente = d?.cajeros.find(c => c.id === resuelve);
@@ -287,7 +287,7 @@ function Cajeros({ avisar }) {
 }
 
 function Meseros({ avisar }) {
-  const [d, recargar] = useConsulta('/api/admin/meseros');
+  const [d, recargar] = useConsulta('/api/admin/meseros', true);
   const hacer = async (f, listo) => { try { await f(); await recargar(); listo?.(); } catch (e) { avisar(e.message, true); } };
   const agregar = e => { e.preventDefault(); const f = e.target; hacer(() => api('/api/admin/mesero', Object.fromEntries(new FormData(f))), () => { f.reset(); avisar('Mesero agregado'); }); };
   return <section className="tarjeta pila"><h2>Meseros</h2>

@@ -285,7 +285,7 @@ function TablaPlatos({ filas, orden, escala }) {
 function Platos({ consulta }) {
   const [datos, recargar, error] = useConsulta(
     `/api/admin/reporte-platos?${consulta}`,
-    30000,
+    true,
   );
   const [orden, setOrden] = useState('cantidad');
   const [todos, setTodos] = useState(false);
@@ -796,7 +796,7 @@ function TiemposPorPlato({ filas, meta }) {
 function Cocina({ consulta }) {
   const [datos, recargar, error] = useConsulta(
     `/api/admin/reporte-cocina?${consulta}`,
-    30000,
+    true,
   );
   const [aviso, avisar] = useAviso();
   const tituloId = useId();

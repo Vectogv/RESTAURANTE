@@ -868,7 +868,7 @@ function FormularioGasto({ gasto, mes, alCerrar, alGuardar }) {
 }
 
 function GastosMes({ mes, cambiarMes, avisar }) {
-  const [d, recargar, error] = useConsulta(`/api/admin/gastos?mes=${mes}`, 30000);
+  const [d, recargar, error] = useConsulta(`/api/admin/gastos?mes=${mes}`, true);
   const [ventana, setVentana] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [errorAccion, setErrorAccion] = useState('');

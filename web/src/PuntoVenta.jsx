@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Armchair, ArrowLeft, ArrowRightLeft, Banknote, Beef, CakeSlice,
-  CalendarDays, Check, ChefHat, CirclePlus, ClipboardList, Clock3,
+  CalendarDays, Check, CheckCheck, ChefHat, CirclePlus, ClipboardList, Clock3,
   Coins, Coffee, CookingPot, CreditCard, Ellipsis, Fish, Flame,
   IceCreamCone, Landmark, LayoutGrid, Leaf, List, Maximize2,
   Minimize2, Minus, Pizza, Plus, Printer, ReceiptText, Salad,
@@ -122,7 +122,20 @@ function mensajeError(error) {
 
 const duracion = n => n < 60 ? `${n} min` : `${Math.floor(n / 60)} h ${String(n % 60).padStart(2, '0')} min`;
 
-function Encabezado({ desde, minutos, enLinea, avisar }) {
+/** Suma en pantalla los minutos que pasan entre una respuesta del servidor y la siguiente. */
+function useMinutos(minutos) {
+  const [, repintar] = useState(0);
+  const recibido = useRef({ minutos, a: Date.now() });
+  if (recibido.current.minutos !== minutos) recibido.current = { minutos, a: Date.now() };
+  useEffect(() => {
+    const reloj = setInterval(() => repintar(n => n + 1), 10000);
+    return () => clearInterval(reloj);
+  }, []);
+  return minutos + Math.floor((Date.now() - recibido.current.a) / 60000);
+}
+
+function Encabezado({ desde, minutos: base, enLinea, avisar }) {
+  const minutos = useMinutos(base);
   const [completa, setCompleta] = useState(() => Boolean(document.fullscreenElement));
 
   useEffect(() => {
@@ -413,6 +426,32 @@ function PedidoEnviado({ pedido, alCancelar }) {
       )}
       <CancelarPedido pedido={pedido} alCancelar={alCancelar} />
     </article>
+  );
+}
+
+/** Lo entregado se guarda en una línea: ya no hay nada que hacer con ello hasta cobrar. */
+function PedidosEnviados({ pedidos, alCancelar }) {
+  if (!pedidos.length) return <p className="pv-ayuda">Todavía no hay pedidos enviados.</p>;
+  const entregados = pedidos.filter(p => p.estado === 'entregado');
+  const items = entregados.flatMap(p => p.items);
+  const platos = items.reduce((suma, i) => suma + i.cantidad, 0);
+  const total = items.reduce((suma, i) => suma + i.precio * i.cantidad, 0);
+  const mostrar = p => <PedidoEnviado key={p.id} pedido={p} alCancelar={alCancelar} />;
+
+  return (
+    <>
+      {pedidos.filter(p => p.estado !== 'entregado').map(mostrar)}
+      {entregados.length > 0 && (
+        <details className="pv-entregados">
+          <summary>
+            <CheckCheck size={17} aria-hidden="true" />
+            <span>Entregado · {platos} {platos === 1 ? 'plato' : 'platos'}</span>
+            <strong className="pv-dinero">{pesos(total)}</strong>
+          </summary>
+          {entregados.map(mostrar)}
+        </details>
+      )}
+    </>
   );
 }
 
@@ -1043,7 +1082,7 @@ function EspacioOrden({
   alCancelar,
 }) {
   const [carta, recargarCarta, errorCarta] = useConsulta(
-    `/api/mesa/${encodeURIComponent(mesa.token)}`, 4000
+    `/api/mesa/${encodeURIComponent(mesa.token)}`, true
   );
   const [porcentaje, setPorcentaje] = useState(0);
   const [ultimoEnviado, setUltimoEnviado] = useState(null);
@@ -1206,16 +1245,12 @@ function EspacioOrden({
 
         <div className="pv-bloque-orden">
           <div className="pv-fila">
-            <h2>Ya en cocina</h2>
+            <h2>Pedidos enviados</h2>
             <span className="pv-secundario">
               {pedidos.length} {pedidos.length === 1 ? 'pedido' : 'pedidos'}
             </span>
           </div>
-          {pedidos.length ? (
-            pedidos.map(p => <PedidoEnviado key={p.id} pedido={p} alCancelar={alCancelar} />)
-          ) : (
-            <p className="pv-ayuda">Todavía no hay pedidos enviados.</p>
-          )}
+          <PedidosEnviados pedidos={pedidos} alCancelar={alCancelar} />
         </div>
 
         <div className="pv-bloque-orden">
@@ -1330,7 +1365,7 @@ function EspacioOrden({
 }
 
 export default function PuntoVenta() {
-  const [datos, actualizar, errorConsulta] = useConsulta('/api/caja', 4000);
+  const [datos, actualizar, errorConsulta] = useConsulta('/api/caja', true);
   const [aviso, avisar] = useAviso();
   const [pestana, setPestana] = useState('nueva');
   const [mesaId, setMesaId] = useState(null);
@@ -1444,7 +1479,7 @@ export default function PuntoVenta() {
         >
           <ClipboardList size={20} aria-hidden="true" />
           Órdenes activas
-          <span className="pv-contador-activas">{ordenes.length}</span>
+          {ordenes.length > 0 && <span className="pv-contador-activas">{ordenes.length}</span>}
         </button>
         <a href="/efectivo" className="pv-boton">
           <Coins size={21} aria-hidden="true" />

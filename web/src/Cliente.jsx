@@ -760,7 +760,7 @@ function Revision({
 
 function Mesa({ token, volver }) {
   const url = `/api/mesa/${encodeURIComponent(token)}`;
-  const [datos, recargar, errorConsulta] = useConsulta(url, 5000);
+  const [datos, recargar, errorConsulta] = useConsulta(url, true);
   const [aviso, avisar] = useAviso();
   const [ruta, setRuta] = useState(null);
   const [carrito, setCarrito] = useState([]);

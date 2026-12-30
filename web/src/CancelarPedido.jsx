@@ -8,7 +8,7 @@ export default function CancelarPedido({ pedido, alCancelar, texto = 'Cancelar p
   const [ocupado, setOcupado] = useState(false);
 
   const puede = pedido.estado === 'nuevo' || pedido.estado === 'preparando';
-  if (pedido.estado === 'anulado') return null;
+  if (pedido.estado === 'anulado' || pedido.estado === 'entregado') return null;
   if (!puede) return <p className="suave">Ya está listo: no se puede cancelar.</p>;
 
   const enviar = async e => {

@@ -44,7 +44,7 @@ const ROL = { caja: 'Admin', cajero: 'Cajero', mesero: 'Mesero', cocina: 'Cocina
 
 /** Menú del personal; de paso comprueba cada pocos segundos que el sistema responda. */
 function Marco({ s, items, actual, children }) {
-  const [d, , error] = useConsulta(s.rol === 'caja' ? '/api/admin/nuevos' : '/api/sesion', 5000);
+  const [d, , error] = useConsulta(s.rol === 'caja' ? '/api/admin/nuevos' : '/api/sesion', true);
   const salir = () => api('/api/salir', {}).then(() => location.assign('/'), e => alert(e.message));
   return <Panel negocio={s.negocio} rol={ROL[s.rol]} persona={s.persona} items={items} actual={actual} nuevos={d?.nuevos ?? 0} enLinea={!error} salir={salir}>{children}</Panel>;
 }

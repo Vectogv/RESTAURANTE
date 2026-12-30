@@ -469,7 +469,7 @@ function Comprobante({ recibo, cerrar, referencia }) {
 
 /** A quién del personal activo se le paga, agrupado por cargo. */
 function ElegirPersona({ elegida, elegir, ocupado }) {
-  const [d, recargar, error] = useConsulta('/api/personal', 15000);
+  const [d, recargar, error] = useConsulta('/api/personal', true);
 
   if (error) return <ErrorConsulta error={error} actualizar={recargar} ocupado={ocupado} />;
   if (!d) return <p className="fc-ayuda" role="status">Cargando el personal…</p>;
@@ -930,8 +930,8 @@ function Cierres({ cierres }) {
 }
 
 export default function Efectivo() {
-  const [datos, recargar, errorTurno] = useConsulta('/api/admin/efectivo', 8000);
-  const [caja, actualizar, errorCaja] = useConsulta('/api/caja', 4000);
+  const [datos, recargar, errorTurno] = useConsulta('/api/admin/efectivo', true);
+  const [caja, actualizar, errorCaja] = useConsulta('/api/caja', true);
   const [aviso, avisar] = useAviso();
   const [cuenta, setCuenta] = useState(leerCuenta);
   const [ocupado, setOcupado] = useState(false);
@@ -1324,7 +1324,7 @@ export default function Efectivo() {
 
 /** El cajero abre su caja al entrar: hasta que escribe la base no ve las demás pantallas. */
 export function PedirBase({ persona, children }) {
-  const [datos, recargar, error] = useConsulta('/api/admin/efectivo', 5000);
+  const [datos, recargar, error] = useConsulta('/api/admin/efectivo', true);
   const [aviso, avisar] = useAviso();
   const [ocupado, setOcupado] = useState(false);
   const actualizar = useRef(recargar);
@@ -1387,7 +1387,7 @@ export function PedirBase({ persona, children }) {
 
 /** Gastos y entradas de dinero que no son ventas, en su propia pantalla. */
 export function GastosEntradas() {
-  const [datos, recargar, error] = useConsulta('/api/admin/efectivo', 8000);
+  const [datos, recargar, error] = useConsulta('/api/admin/efectivo', true);
   const [aviso, avisar] = useAviso();
   const [ocupado, setOcupado] = useState(false);
   const bloqueo = useRef(false);

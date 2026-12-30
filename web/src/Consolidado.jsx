@@ -500,7 +500,7 @@ function Cierres({ cierres }) {
 }
 
 function Informe({ url }) {
-  const [d, recargar, error] = useConsulta(url, 15000);
+  const [d, recargar, error] = useConsulta(url, true);
 
   if (!d && !error) {
     return (
