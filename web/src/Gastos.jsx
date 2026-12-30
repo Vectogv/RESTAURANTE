@@ -71,7 +71,7 @@ function nombreMes(mes) {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
-async function reducirFactura(archivo) {
+export async function reducirFactura(archivo) {
   if (!archivo || (archivo.type && !archivo.type.startsWith('image/'))) {
     throw new Error('Elige una imagen de la factura.');
   }

@@ -51,7 +51,7 @@ export async function api(url, cuerpo) {
   if (envio && r.status < 500) sinRespuesta.delete(envio);
   if (r.status === 401) location.assign('/');
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(d.error || 'Algo falló. Intenta de nuevo.'), { codigo: r.status, repetido: d.repetido });
+  if (!r.ok) throw Object.assign(new Error(d.error || 'Algo falló. Intenta de nuevo.'), { codigo: r.status, repetido: d.repetido, mesas: d.mesas });
   return d;
 }
 

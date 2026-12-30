@@ -714,6 +714,9 @@ function CampoDinero({ etiqueta, valor, cambiar, disabled }) {
   );
 }
 
+/** null: aún no se ha preguntado. Un número es porcentaje; { valor } es lo que escribió el cajero. */
+const valorPropina = (p, subtotal) => p == null ? 0 : typeof p === 'object' ? numero(p.valor) : Math.round(subtotal * p / 100);
+
 export function Cobro({
   mesa, abierta, pendiente, subtotalBorrador, ocupado, ejecutar,
   actualizar, alCobrar, errorConsulta, avisar, porcentaje, cambiarPorcentaje,
@@ -729,7 +732,8 @@ export function Cobro({
   const anterior = useRef(mesa.total);
   const consumo = mesa.total || 0;
   const subtotal = consumo + subtotalBorrador;
-  const propina = Math.round(subtotal * porcentaje / 100);
+  const propina = valorPropina(porcentaje, subtotal);
+  const otra = porcentaje !== null && typeof porcentaje === 'object';
   const total = subtotal + propina;
   const mixto = metodo === 'Mixto';
   const importes = MEDIOS.slice(0, 2).map(({ nombre }) => ({
@@ -764,6 +768,8 @@ export function Cobro({
   else if (pendiente) motivo = 'Envía o quita los platos pendientes antes de cobrar.';
   else if (mesa.cuenta == null || consumo <= 0) motivo = 'No hay una cuenta con saldo para cobrar.';
   else if (errorConsulta) motivo = 'Actualiza la cuenta antes de cobrar.';
+  else if (porcentaje === null || (otra && !porcentaje.valor)) motivo = 'Pregunta por la propina y márcala. Si no dejó, elige 0%.';
+  else if (propina > consumo) motivo = 'La propina no puede ser mayor que la cuenta.';
   else if (mixto && diferencia !== 0) motivo = 'Ajusta los importes hasta completar el total.';
   else if (mixto && pagos.length < 2) motivo = 'Escribe un valor en efectivo y otro en transferencia.';
   else if (efectivo > 0 && (!recibido || cambio < 0)) motivo = 'Ingresa el efectivo recibido suficiente.';
@@ -861,9 +867,11 @@ export function Cobro({
                 {n}%
               </button>
             ))}
+            <button type="button" aria-pressed={otra} disabled={ocupado} onClick={() => cambiarPorcentaje({ valor: '' })}>Otra</button>
           </div>
           <span className="pv-dinero">{pesos(propina)}</span>
         </div>
+        {otra && <CampoDinero etiqueta="Propina que dejó (COP)" valor={porcentaje.valor} disabled={ocupado} cambiar={valor => cambiarPorcentaje({ valor })} />}
         <div className="pv-fila pv-total">
           <strong>Total a pagar</strong>
           <strong className="pv-dinero">{pesos(total)}</strong>
@@ -1083,7 +1091,7 @@ function EspacioOrden({
   const [carta, recargarCarta, errorCarta] = useConsulta(
     `/api/mesa/${encodeURIComponent(mesa.token)}`, true
   );
-  const [porcentaje, setPorcentaje] = useState(0);
+  const [porcentaje, setPorcentaje] = useState(null);
   const [ultimoEnviado, setUltimoEnviado] = useState(null);
   const ordenRef = useRef(null);
   const barraRef = useRef(null);
@@ -1102,12 +1110,12 @@ function EspacioOrden({
     (suma, i) => suma + (porId.get(i.plato)?.precio ?? i.precio) * i.cantidad, 0
   );
   const subtotal = (mesa.total || 0) + subtotalBorrador;
-  const total = subtotal + Math.round(subtotal * porcentaje / 100);
+  const total = subtotal + valorPropina(porcentaje, subtotal);
   const unidades = borrador.items.reduce((s, i) => s + i.cantidad, 0);
   const invalido = borrador.items.some(i => i.cantidad > maximo(porId.get(i.plato)));
 
   useEffect(() => {
-    setPorcentaje(0);
+    setPorcentaje(null);
     if (mesa.cuenta == null && !mesa.pedidos.length) setUltimoEnviado(null);
   }, [mesa.cuenta]);
 

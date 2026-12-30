@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Banknote,
+  Camera,
   Check,
   ChefHat,
   ChevronDown,
@@ -28,6 +29,7 @@ import {
 } from 'lucide-react';
 import { api, CAMPO_PESOS, cuando, pesos, useAviso, useConsulta } from './comun.jsx';
 import { Cobro, duracion, useMinutos } from './PuntoVenta.jsx';
+import { reducirFactura } from './Gastos.jsx';
 import './efectivo.css';
 
 const CUENTA_GUARDADA = 'fc-cuenta-seleccionada-v1';
@@ -175,6 +177,9 @@ function movimientosTurno(turno) {
       fecha: m.creado,
       quien: m.quien,
       monto: Math.abs(m.monto),
+      id: m.id,
+      faltaRecibo: m.tipo === 'gasto' && !m.foto && !m.persona_tipo,
+      rechazo: m.visto_bueno === 0 ? m.rechazo : null,
     };
   });
 
@@ -247,13 +252,18 @@ function Encabezado({
   );
 }
 
-function AbrirCaja({ enviar, ocupado }) {
+function AbrirCaja({ enviar, ocupado, asignada }) {
   return (
     <form className="fc-panel fc-apertura fc-pila" onSubmit={enviar}>
       <Titulo icono={LockKeyholeOpen}>Abrir caja</Titulo>
       <p className="fc-ayuda">
         Cuenta el efectivo con el que empieza el turno. Esta es la base para dar cambio.
       </p>
+      {asignada != null && (
+        <p className="fc-ayuda">
+          El dueño anotó que te entregó <strong>{importe(asignada)}</strong>. Si recibiste otra cantidad, escribe la real.
+        </p>
+      )}
       <div className="fc-campos fc-campos-apertura">
         <label>
           Dinero con el que empieza (COP)
@@ -323,7 +333,7 @@ function DetalleCuenta({
   volver,
   detalleRef,
 }) {
-  const [porcentaje, setPorcentaje] = useState(0);
+  const [porcentaje, setPorcentaje] = useState(null);
   const platos = consolidar(mesa);
   const pedidos = pedidosValidos(mesa);
 
@@ -515,6 +525,9 @@ function RegistrarMovimiento({ ejecutar, ocupado, avisar }) {
   const [personal, setPersonal] = useState(false);
   const [persona, setPersona] = useState(null);
   const campoMotivo = useRef(null);
+  const [recibo, setRecibo] = useState(null);
+  const [sinRecibo, setSinRecibo] = useState(false);
+  const pideRecibo = tipo === 'gasto' && !personal;
   const opcion = OPCIONES[tipo];
 
   function seleccionar(nuevoTipo) {
@@ -560,6 +573,8 @@ function RegistrarMovimiento({ ejecutar, ocupado, avisar }) {
       if (monto <= 0) throw new Error('Escribe un monto mayor que cero.');
       if (personal && !persona) throw new Error('Elige a quién se le paga.');
       if (!descripcion) throw new Error('Escribe el motivo del movimiento.');
+      if (pideRecibo && !recibo && !sinRecibo) throw new Error('Toma la foto del recibo o marca que no hay recibo.');
+      const foto = pideRecibo && recibo ? await reducirFactura(recibo) : null;
 
       const movimiento = {
         tipo,
@@ -567,22 +582,28 @@ function RegistrarMovimiento({ ejecutar, ocupado, avisar }) {
         motivo: descripcion,
         ...(persona ? { persona: { tipo: persona.tipo, id: persona.id } } : {}),
       };
+      let guardado;
       try {
-        await api('/api/admin/efectivo/movimiento', movimiento);
+        guardado = await api('/api/admin/efectivo/movimiento', movimiento);
       } catch (x) {
         if (!x.repetido) throw x;
         if (!window.confirm(`${x.message}\n\n${descripcion} · ${pesos(monto)}\n\n¿Es otro igual y quieres registrarlo también?`)) {
           avisar('No se registró de nuevo. Ya estaba guardado.');
           return;
         }
-        await api('/api/admin/efectivo/movimiento', { ...movimiento, repetir: true });
+        guardado = await api('/api/admin/efectivo/movimiento', { ...movimiento, repetir: true });
       }
+      let sinFoto = false;
+      if (foto) await api(`/api/admin/dinero/${guardado.id}/foto`, foto).catch(() => { sinFoto = true; });
 
       formulario.reset();
       setMotivo('');
       setPersonal(false);
       setPersona(null);
-      avisar(`${tipo === 'gasto' ? 'Gasto registrado' : 'Entrada registrada'} · ${pesos(monto)}`);
+      setRecibo(null);
+      setSinRecibo(false);
+      if (sinFoto) avisar('El gasto quedó guardado, pero el recibo no subió. Agrégalo abajo, en la lista.', true);
+      else avisar(`${tipo === 'gasto' ? 'Gasto registrado' : 'Entrada registrada'} · ${pesos(monto)}`);
     });
   }
 
@@ -649,6 +670,20 @@ function RegistrarMovimiento({ ejecutar, ocupado, avisar }) {
 
         {personal && <ElegirPersona elegida={persona} elegir={elegirPersona} ocupado={ocupado} />}
 
+        {pideRecibo && (
+          <div className="fc-pila-corta">
+            <span className="fc-etiqueta">Recibo</span>
+            <div className="fc-motivos fc-recibo-gasto">
+              <BotonFoto elegir={f => { setRecibo(f); setSinRecibo(false); }} ocupado={ocupado} lista={Boolean(recibo)}>
+                {recibo ? 'Foto lista. Cambiar' : 'Foto del recibo'}
+              </BotonFoto>
+              <button type="button" aria-pressed={sinRecibo} disabled={ocupado} onClick={() => { setSinRecibo(!sinRecibo); setRecibo(null); }}>
+                No hay recibo
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="fc-campos fc-campos-movimiento">
           <label>
             Monto (COP)
@@ -681,6 +716,20 @@ function RegistrarMovimiento({ ejecutar, ocupado, avisar }) {
         </div>
       </form>
     </section>
+  );
+}
+
+function BotonFoto({ elegir, ocupado, lista = false, children }) {
+  const campo = useRef(null);
+  return (
+    <>
+      <input ref={campo} hidden type="file" accept="image/*" aria-label="Foto del recibo" disabled={ocupado}
+        onChange={e => { const f = e.target.files[0]; e.target.value = ''; if (f) elegir(f); }} />
+      <button type="button" aria-pressed={lista} disabled={ocupado} onClick={() => campo.current.click()}>
+        <Camera size={17} aria-hidden="true" />
+        {children}
+      </button>
+    </>
   );
 }
 
@@ -726,7 +775,7 @@ function VentasPorMedio({ ventas }) {
   );
 }
 
-function Movimiento({ movimiento: m }) {
+function Movimiento({ movimiento: m, agregarRecibo }) {
   const venta = m.tipo === 'venta';
   const porParte = m.parte != null;
   const gasto = m.tipo === 'gasto';
@@ -743,6 +792,10 @@ function Movimiento({ movimiento: m }) {
       <div className="fc-mov-concepto">
         <strong>{m.titulo}</strong>
         <span>{m.detalle}</span>
+        {m.rechazo && <small className="fc-negativo">El dueño lo rechazó: {m.rechazo}</small>}
+        {m.faltaRecibo && (agregarRecibo
+          ? <span className="fc-motivos fc-recibo-gasto"><BotonFoto elegir={f => agregarRecibo(m, f)}>Agregar recibo</BotonFoto></span>
+          : <small>Sin recibo</small>)}
         {venta && m.metodo === 'Mixto' && m.pagos.length > 0 && (
           <small>
             {m.pagos.map(p => `${p.metodo} ${importe(p.monto)}`).join(' · ')}
@@ -786,7 +839,7 @@ function Movimiento({ movimiento: m }) {
   );
 }
 
-function Movimientos({ turno, otros = false }) {
+function Movimientos({ turno, otros = false, agregarRecibo }) {
   const [filtro, setFiltro] = useState('todos');
   const movimientos = movimientosTurno(turno).filter(m => !otros || m.tipo !== 'venta');
   const filtros = FILTROS.filter(([clave]) => !otros || clave !== 'venta');
@@ -819,7 +872,7 @@ function Movimientos({ turno, otros = false }) {
         <VentasPorMedio ventas={visibles} />
       ) : visibles.length > 0 ? (
         <ul className="fc-lista-movimientos">
-          {visibles.map(m => <Movimiento key={m.clave} movimiento={m} />)}
+          {visibles.map(m => <Movimiento key={m.clave} movimiento={m} agregarRecibo={agregarRecibo} />)}
         </ul>
       ) : (
         <div className="fc-vacio fc-vacio-movimientos" role="status">
@@ -847,7 +900,7 @@ function CerrarCaja({ turno, enviar, ocupado }) {
   const visto = useRef({});
   const anotar = e => {
     if (e.target.name === 'contado') visto.current.visto = turno.esperado;
-    else visto.current.visto_transferencias = transferencias;
+    else if (e.target.name === 'transferencias') visto.current.visto_transferencias = transferencias;
   };
 
   return (
@@ -889,6 +942,16 @@ function CerrarCaja({ turno, enviar, ocupado }) {
             </span>
           </label>
         )}
+
+        <label>
+          Queda en la caja (COP)
+          <input {...CAMPO_PESOS} name="queda" placeholder="0" disabled={ocupado} />
+          <span className="fc-campo-ayuda">Déjalo vacío si entregas todo.</span>
+        </label>
+        <label>
+          ¿A quién le entregas el dinero?
+          <input name="entrega_a" maxLength={60} autoComplete="off" required disabled={ocupado} placeholder="Nombre" />
+        </label>
 
         <button type="submit" className="fc-boton-cierre" disabled={ocupado}>
           <LockKeyhole size={18} aria-hidden="true" />
@@ -1182,15 +1245,27 @@ export default function Efectivo() {
 
       if (!window.confirm(pregunta)) return;
 
-      const resultado = await api('/api/admin/efectivo/cerrar', {
+      const enviar = extra => api('/api/admin/efectivo/cerrar', {
         contado,
+        queda: campos.get('queda') ? dinero(campos.get('queda')) : 0,
+        entrega_a: campos.get('entrega_a'),
         turno_id: turno.id,
         ...visto,
         ...(hayTransferencias ? { transferencias } : {}),
-      }).catch(x => {
-        if (x.codigo === 409) formulario.reset();
-        throw x;
+        ...extra,
       });
+      let resultado;
+      let avisadas;
+      while (!resultado) try {
+        resultado = await enviar(avisadas && { mesas_avisadas: avisadas });
+      } catch (x) {
+        if (!x.mesas) {
+          if (x.codigo === 409) formulario.reset();
+          throw x;
+        }
+        if (!window.confirm(`Todavía hay mesas sin cobrar:\n\n${x.mesas.join('\n')}\n\nEl dueño verá que cerraste así. ¿Cerrar de todas formas?`)) return;
+        avisadas = x.mesas;
+      }
 
       formulario.reset();
       avisar(`Caja cerrada. Efectivo: ${cuadro(resultado.diferencia)}${
@@ -1245,6 +1320,7 @@ export default function Efectivo() {
         <AbrirCaja
           enviar={abrir}
           ocupado={ocupado || Boolean(errorTurno) || desactualizada}
+          asignada={datos.base_asignada}
         />
       )}
 
@@ -1439,7 +1515,7 @@ export function PedirBase({ persona, children }) {
             <h1>Hola{persona ? `, ${persona}` : ''}</h1>
             <p className="fc-ayuda">Antes de empezar, escribe con cuánto dinero abres la caja.</p>
           </header>
-          <AbrirCaja enviar={abrir} ocupado={ocupado} />
+          <AbrirCaja enviar={abrir} ocupado={ocupado} asignada={datos.base_asignada} />
           {ultimo && (
             <p className="fc-ayuda">
               Tu último cierre de hoy fue a las {hora(ultimo.cerrado)}.{' '}
@@ -1521,7 +1597,15 @@ export function GastosEntradas() {
             ocupado={ocupado || Boolean(error)}
             avisar={avisar}
           />
-          <Movimientos key={`otros-${turno.id}`} turno={turno} otros />
+          <Movimientos
+            key={`otros-${turno.id}`}
+            turno={turno}
+            otros
+            agregarRecibo={(m, archivo) => ejecutar(async () => {
+              await api(`/api/admin/dinero/${m.id}/foto`, await reducirFactura(archivo));
+              avisar('Recibo guardado');
+            })}
+          />
         </>
       )}
     </main>

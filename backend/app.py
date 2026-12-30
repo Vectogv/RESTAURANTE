@@ -82,6 +82,8 @@ CREATE TABLE IF NOT EXISTS gasto_fotos (id INTEGER PRIMARY KEY, gasto_id INTEGER
 CREATE TABLE IF NOT EXISTS pagos (
   id INTEGER PRIMARY KEY, cuenta_id INTEGER NOT NULL REFERENCES cuentas(id),
   metodo TEXT NOT NULL, monto INTEGER NOT NULL, recibido INTEGER, referencia TEXT);
+CREATE TABLE IF NOT EXISTS dinero_fotos (  -- recibo de un gasto pagado con la caja
+  dinero_id INTEGER PRIMARY KEY REFERENCES dinero(id), jpeg BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS envios (  -- lo ya guardado, por si el aparato repite el envío al fallar la conexión
   clave TEXT PRIMARY KEY, respuesta TEXT NOT NULL, creado TEXT NOT NULL);
 """
@@ -100,6 +102,12 @@ COLUMNAS = [("platos", "chef", "INTEGER NOT NULL DEFAULT 0"), ("platos", "alerge
             ("turnos", "cajero_id", "INTEGER REFERENCES cajeros(id)"),
             ("turnos", "resuelto", "TEXT"), ("turnos", "resuelto_motivo", "TEXT"),  # el dueño disolvió lo pendiente
             ("cuentas", "propina", "INTEGER NOT NULL DEFAULT 0"),
+            # Lo que revisa el dueño. visto_bueno: NULL sin revisar, 1 aprobado (o llegó al banco), 0 rechazado (o no llegó)
+            ("pagos", "visto_bueno", "INTEGER"), ("dinero", "visto_bueno", "INTEGER"), ("dinero", "rechazo", "TEXT"),
+            ("cajeros", "base", "INTEGER"), ("turnos", "base_asignada", "INTEGER"),  # lo que el dueño dice que entregó
+            ("turnos", "mesas_sin_cobrar", "TEXT"), ("turnos", "entrega_a", "TEXT"), ("turnos", "queda", "INTEGER"),
+            ("turnos", "recibido", "INTEGER"), ("turnos", "recibido_en", "TEXT"),
+            ("turnos", "resuelto_falta", "INTEGER"), ("turnos", "resuelto_banco", "INTEGER"),  # cuánto quedó resuelto: lo nuevo se suma aparte
             ("pedidos", "anulado_por", "TEXT"), ("pedidos", "anulado_motivo", "TEXT"), ("pedidos", "anulado_en", "TEXT"),
             ("pedidos", "empezado", "TEXT"), ("pedidos", "listo_en", "TEXT"), ("pedidos", "entregado_en", "TEXT")]
 
@@ -255,6 +263,8 @@ def iniciar():
         if col not in [x["name"] for x in c.execute(f"PRAGMA table_info({tabla})")]:
             c.execute(f"ALTER TABLE {tabla} ADD COLUMN {col} {tipo}")
     c.execute("DROP INDEX IF EXISTS un_turno_abierto")
+    for tabla, col in (("cuentas", "turno_id"), ("dinero", "turno_id"), ("pagos", "cuenta_id")):
+        c.execute(f"CREATE INDEX IF NOT EXISTS por_{tabla}_{col} ON {tabla}({col})")
     c.execute("CREATE UNIQUE INDEX IF NOT EXISTS un_turno_abierto_por_cajero ON turnos(cajero_id) WHERE cerrado IS NULL AND cajero_id IS NOT NULL")
     c.execute("CREATE UNIQUE INDEX IF NOT EXISTS un_gasto_mensual_por_serie ON gastos(serie, mes) WHERE serie IS NOT NULL")
     # Migración: turnos viejos sin cajero_id se asignan si 'abrio' coincide con un único cajero (máx 1 abierto por cajero)
@@ -413,7 +423,7 @@ def requiere(*roles):
 def pedidos_con_items(where, args=()):
     filas = db().execute(
         "SELECT p.id, p.estado, p.creado, p.cuenta_id, m.nombre AS mesa, w.nombre AS mesero, "
-        "p.anulado_por, p.anulado_motivo, p.anulado_en FROM pedidos p "
+        "p.anulado_por, p.anulado_motivo, p.anulado_en, p.empezado FROM pedidos p "
         "JOIN cuentas c ON c.id=p.cuenta_id JOIN mesas m ON m.id=c.mesa_id LEFT JOIN meseros w ON w.id=p.mesero_id "
         f"WHERE {where} ORDER BY p.id", args).fetchall()
     out = []
@@ -650,20 +660,25 @@ def clave_nueva(d):
 @lectura
 def api_cajeros():
     return jsonify(cajeros=[{**dict(c), "pendientes": pendientes_cajero(c["id"])} for c in db().execute(
-        "SELECT id, nombre, correo FROM cajeros WHERE activo=1 ORDER BY nombre").fetchall()])
+        "SELECT id, nombre, correo, base FROM cajeros WHERE activo=1 ORDER BY nombre").fetchall()])
 
 
 def pendientes_cajero(cid):
     """Lo que impide quitar a un cajero: su caja abierta y los cierres donde faltó dinero que el dueño no ha resuelto."""
     pendientes = []
-    for t in db().execute("SELECT * FROM turnos WHERE cajero_id=? AND resuelto IS NULL ORDER BY id DESC", (cid,)).fetchall():
+    for t in db().execute("SELECT * FROM turnos WHERE cajero_id=? AND (resuelto IS NULL OR resuelto_falta IS NOT NULL) ORDER BY id DESC", (cid,)).fetchall():
         p = {"turno": t["id"], "abierto": t["abierto"], "cerrado": t["cerrado"]}
         if t["cerrado"] is None:
             q = cuadre(t)
             pendientes.append({**p, "tipo": "abierta", "esperado": q["esperado"], "ventas": q["total_ventas"], "falta": 0, "falta_banco": 0})
             continue
-        falta = max(0, (t["esperado"] or 0) - t["contado"]) if t["contado"] is not None else 0
         banco = max(0, (t["transferencias"] or 0) - t["transf_contado"]) if t["transf_contado"] is not None else 0
+        no_llego, rechazado = rechazos(t["id"])
+        # Un gasto rechazado debía seguir en la caja: si el dinero sobró en el conteo, no falta.
+        falta = rechazado if t["contado"] is None else max(0, (t["esperado"] or 0) + rechazado - t["contado"])
+        if t["recibido"] is not None:  # contó el dinero, pero entregó menos
+            falta += max(0, t["contado"] - (t["queda"] or 0) - t["recibido"])
+        falta, banco = max(0, falta - (t["resuelto_falta"] or 0)), max(0, max(banco, no_llego) - (t["resuelto_banco"] or 0))
         if falta or banco:
             pendientes.append({**p, "tipo": "faltante", "esperado": t["esperado"], "falta": falta, "falta_banco": banco})
     return pendientes
@@ -680,6 +695,17 @@ def api_cajero_nuevo():
     if correo == cfg("correo") or db().execute("SELECT 1 FROM cajeros WHERE correo=? AND activo=1", (correo,)).fetchone():
         raise Error("Ese correo ya está en uso", 409)
     db().execute("INSERT INTO cajeros(nombre,correo,clave) VALUES(?,?,?)", (nombre, correo, clave_nueva(d)))
+    return jsonify(ok=True)
+
+
+@app.post("/api/admin/cajero/<int:cid>/base")
+@requiere("caja")
+@transaccion
+def api_base_cajero(cid):
+    """La base que el dueño le entrega; al abrir se compara con la que escribe el cajero."""
+    v = datos().get("base")
+    if not db().execute("UPDATE cajeros SET base=? WHERE id=? AND activo=1", (None if v is None else entero(v, 0, 10**9, "base"), cid)).rowcount:
+        raise Error("Ese cajero ya no existe", 404)
     return jsonify(ok=True)
 
 
@@ -725,7 +751,12 @@ def api_resolver_pendiente(cid):
         q = cuadre(db().execute("SELECT * FROM turnos WHERE id=?", (turno,)).fetchone())
         db().execute("UPDATE turnos SET cerrado=?, esperado=?, contado=?, transferencias=?, cerro=? WHERE id=?",
                      (ahora(), q["esperado"], contado, q["por_metodo"]["Transferencia"], quien_soy(), turno))
-    db().execute("UPDATE turnos SET resuelto=?, resuelto_motivo=? WHERE id=?", (ahora(), motivo, turno))
+    # Si ya se había resuelto y después se rechazó algo, se conserva también el motivo de antes.
+    p = next((x for x in pendientes_cajero(cid) if x["turno"] == turno), {"falta": 0, "falta_banco": 0})  # ya cerrada
+    db().execute("UPDATE turnos SET resuelto_falta=COALESCE(resuelto_falta,0)+?, resuelto_banco=COALESCE(resuelto_banco,0)+? WHERE id=?",
+                 (p["falta"], p["falta_banco"], turno))
+    db().execute("UPDATE turnos SET resuelto=?, resuelto_motivo=CASE WHEN resuelto_motivo IS NULL THEN ? ELSE resuelto_motivo||' / '||? END WHERE id=?",
+                 (ahora(), motivo, motivo, turno))
     return jsonify(ok=True)
 
 
@@ -1352,7 +1383,8 @@ def cuadre(t):
         "WHERE c.turno_id=? AND c.metodo<>'Anulada' GROUP BY pa.metodo", (t["id"],)))
     ventas = db().execute("SELECT COALESCE(SUM(total),0) FROM cuentas WHERE turno_id=? AND metodo<>'Anulada'", (t["id"],)).fetchone()[0]
     propinas = db().execute("SELECT COALESCE(SUM(propina),0) FROM cuentas WHERE turno_id=? AND metodo<>'Anulada'", (t["id"],)).fetchone()[0]
-    movs = [dict(m) for m in db().execute("SELECT * FROM dinero WHERE turno_id=? ORDER BY id DESC", (t["id"],))]
+    movs = [dict(m) for m in db().execute("SELECT d.*, EXISTS(SELECT 1 FROM dinero_fotos f WHERE f.dinero_id=d.id) AS foto "
+                                          "FROM dinero d WHERE turno_id=? ORDER BY id DESC", (t["id"],))]
     entradas = sum(m["monto"] for m in movs if m["tipo"] == "entrada")
     salidas = sum(m["monto"] for m in movs if m["tipo"] != "entrada")
     return {"ventas": ventas, "entradas": entradas, "salidas": salidas, "movimientos": movs,
@@ -1401,6 +1433,7 @@ def api_efectivo():
         turno={**dict(t), **cuadre(t), "minutos": minutos_turno(t), "cobros": cobros_turno(t["id"])} if t else None,
         sin_turno=db().execute("SELECT COALESCE(SUM(total),0) FROM cuentas WHERE metodo<>'Anulada' AND turno_id IS NULL "
                                "AND cerrada LIKE ?", (ahora()[:10] + "%",)).fetchone()[0],
+        base_asignada=db().execute("SELECT base FROM cajeros WHERE id=?", (session["persona"],)).fetchone()[0] if session["rol"] == "cajero" else None,
         cierres=cierres_con_cuadre)
 
 
@@ -1411,7 +1444,7 @@ def api_abrir_caja():
     base = entero(datos().get("base"), 0, 10**9, "base")
     if turno_abierto():
         raise Error("La caja ya está abierta", 409)
-    db().execute("INSERT INTO turnos(abierto,base,abrio,cajero_id) VALUES(?,?,?,?)",
+    db().execute("INSERT INTO turnos(abierto,base,abrio,cajero_id,base_asignada) SELECT ?,?,?,id,base FROM cajeros WHERE id=?",
                  (ahora(), base, quien_soy(), session["persona"]))
     return jsonify(ok=True)
 
@@ -1443,9 +1476,9 @@ def api_dinero():
             if not db().execute(f"SELECT 1 FROM {PERSONAL[p_tipo]} WHERE id=? AND activo=1", (p_id,)).fetchone():
                 raise Error("Esa persona ya no está activa", 409)
         no_repetido(d, t, tipo, monto, motivo, p_tipo, p_id)
-        db().execute("INSERT INTO dinero(turno_id,tipo,monto,motivo,creado,quien,persona_tipo,persona_id) VALUES(?,?,?,?,?,?,?,?)",
-                     (t["id"], tipo, monto, motivo, ahora(), quien_soy(), p_tipo, p_id))
-        return jsonify(ok=True)
+        nuevo = db().execute("INSERT INTO dinero(turno_id,tipo,monto,motivo,creado,quien,persona_tipo,persona_id) VALUES(?,?,?,?,?,?,?,?)",
+                             (t["id"], tipo, monto, motivo, ahora(), quien_soy(), p_tipo, p_id)).lastrowid
+        return jsonify(ok=True, id=nuevo)
     # dueño
     if tipo != "retiro":
         raise Error("El dueño solo puede registrar retiros de caja", 403)
@@ -1459,6 +1492,32 @@ def api_dinero():
     db().execute("INSERT INTO dinero(turno_id,tipo,monto,motivo,creado,quien) VALUES(?,?,?,?,?,?)",
                  (t["id"], "retiro", monto, motivo, ahora(), quien_soy()))
     return jsonify(ok=True)
+
+
+@app.post("/api/admin/dinero/<int:did>/foto")
+@requiere("cajero")
+@transaccion
+def api_recibo_subir(did):
+    """El recibo se agrega una vez y no se cambia: el dueño aprueba lo que vio."""
+    t = turno_abierto()
+    if not t or not db().execute("SELECT 1 FROM dinero WHERE id=? AND turno_id=? AND tipo='gasto'", (did, t["id"])).fetchone():
+        raise Error("Ese gasto no es de tu caja abierta", 409)
+    if request.mimetype != "image/jpeg" or not request.data.startswith(b"\xff\xd8\xff"):
+        raise Error("La foto debe ser JPEG")
+    if db().execute("SELECT 1 FROM dinero_fotos WHERE dinero_id=?", (did,)).fetchone():
+        raise Error("Ese gasto ya tiene recibo", 409)
+    db().execute("INSERT INTO dinero_fotos(dinero_id,jpeg) VALUES(?,?)", (did, request.data))
+    db().execute("UPDATE dinero SET visto_bueno=NULL WHERE id=? AND visto_bueno=1", (did,))  # se aprobó sin ver este recibo
+    return jsonify(ok=True)
+
+
+@app.get("/api/admin/dinero/<int:did>/foto")
+@requiere("caja")
+def api_recibo_ver(did):
+    f = db().execute("SELECT jpeg FROM dinero_fotos WHERE dinero_id=?", (did,)).fetchone()
+    if not f:
+        raise Error("Foto no encontrada", 404)
+    return Response(f["jpeg"], mimetype="image/jpeg", headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @app.post("/api/admin/efectivo/cerrar")
@@ -1495,8 +1554,19 @@ def api_cerrar_caja():
             raise Error("La caja cambió mientras contabas. Mira el nuevo valor esperado y vuelve a contar.", 409)
     # Lo que de verdad llegó al banco según quien cierra; sin transferencias no hace falta decirlo.
     banco = entero(d.get("transferencias"), 0, 10**9, "transferencias recibidas") if transf else 0
-    db().execute("UPDATE turnos SET cerrado=?, esperado=?, contado=?, transferencias=?, transf_contado=?, cerro=? WHERE id=?",
-                 (ahora(), esperado, contado, transf, banco, quien_soy(), t["id"]))
+    queda = entero(d.get("queda", 0), 0, 10**9, "dinero que queda en la caja")
+    if queda > contado:
+        raise Error("No puede quedar en la caja más dinero del que contaste")
+    entrega = texto(d, "entrega_a", 60, False) or "No dijo"
+    # Se puede cerrar con mesas sin pagar (las cobra otro cajero), pero sabiéndolo y dejando registro.
+    abiertas = [(x["nombre"], total_cuenta(x["id"])) for x in db().execute(
+        "SELECT c.id, m.nombre FROM cuentas c JOIN mesas m ON m.id=c.mesa_id WHERE c.cerrada IS NULL ORDER BY m.id").fetchall()]
+    abiertas = [f"{n} (${v:,})".replace(",", ".") for n, v in abiertas if v]
+    if abiertas and d.get("mesas_avisadas") not in (True, abiertas):  # la lista exacta que se le mostró
+        raise Error("Hay mesas sin cobrar: " + ", ".join(abiertas), 409, mesas=abiertas)
+    db().execute("UPDATE turnos SET cerrado=?, esperado=?, contado=?, transferencias=?, transf_contado=?, cerro=?, "
+                 "mesas_sin_cobrar=?, entrega_a=?, queda=? WHERE id=?",
+                 (ahora(), esperado, contado, transf, banco, quien_soy(), ", ".join(abiertas) or None, entrega, queda, t["id"]))
     return jsonify(esperado=esperado, diferencia=contado - esperado, dif_transferencias=banco - transf)
 
 
@@ -1654,6 +1724,69 @@ def sin_contar(t):
     return ((t["esperado"] or 0) if t["contado"] is None else 0) + ((t["transferencias"] or 0) if t["transf_contado"] is None else 0)
 
 
+def rechazos(tid):
+    """Lo que el dueño rechazó de un turno: transferencias que no llegaron y gastos que no aprobó."""
+    return (db().execute("SELECT COALESCE(SUM(pa.monto),0) FROM pagos pa JOIN cuentas c ON c.id=pa.cuenta_id "
+                         "WHERE c.turno_id=? AND pa.metodo='Transferencia' AND pa.visto_bueno=0", (tid,)).fetchone()[0],
+            db().execute("SELECT COALESCE(SUM(monto),0) FROM dinero WHERE turno_id=? AND tipo='gasto' AND visto_bueno=0", (tid,)).fetchone()[0])
+
+
+@app.get("/api/admin/control")
+@requiere("caja")
+@lectura
+def api_control():
+    """Lo que espera la revisión del dueño, de cualquier fecha, y lo último que rechazó por si se equivocó."""
+    transf = ("SELECT pa.id, pa.monto, pa.referencia, c.id AS cuenta, c.cerrada, c.cobro AS cajero, m.nombre AS mesa FROM pagos pa "
+              "JOIN cuentas c ON c.id=pa.cuenta_id JOIN mesas m ON m.id=c.mesa_id WHERE pa.metodo='Transferencia' AND c.metodo<>'Anulada' AND ")
+    gastos = ("SELECT d.id, d.monto, d.motivo, d.creado, d.quien AS cajero, d.rechazo, d.persona_tipo, EXISTS(SELECT 1 FROM dinero_fotos f WHERE f.dinero_id=d.id) AS foto "
+              "FROM dinero d WHERE d.tipo='gasto' AND d.turno_id IS NOT NULL AND ")
+    def lista(sql):
+        return [dict(x) for x in db().execute(sql)]
+    return jsonify(
+        transferencias=lista(transf + "pa.visto_bueno IS NULL ORDER BY c.cerrada DESC"),
+        gastos=lista(gastos + "d.visto_bueno IS NULL ORDER BY d.id DESC"),
+        entregas=lista("SELECT t.id, t.cerrado, t.contado, t.queda, t.entrega_a, COALESCE(c.nombre, t.cerro) AS cajero FROM turnos t LEFT JOIN cajeros c ON c.id=t.cajero_id "
+                       "WHERE t.cerrado IS NOT NULL AND t.entrega_a IS NOT NULL AND t.recibido IS NULL AND t.contado>COALESCE(t.queda,0) ORDER BY t.id DESC"),
+        no_llegaron=lista(transf + "pa.visto_bueno=0 ORDER BY c.cerrada DESC"),
+        rechazados=lista(gastos + "d.visto_bueno=0 ORDER BY d.id DESC"),
+        llegaron=lista(transf + "pa.visto_bueno=1 ORDER BY c.cerrada DESC LIMIT 20"),
+        aprobados=lista(gastos + "d.visto_bueno=1 ORDER BY d.id DESC LIMIT 20"))
+
+
+@app.post("/api/admin/control/<any(transferencia,gasto):que>/<int:xid>")
+@requiere("caja")
+@transaccion
+def api_control_revisar(que, xid):
+    """ok: true aprueba, false rechaza y null devuelve a revisión algo aprobado por error."""
+    d = datos()
+    if "ok" not in d or d["ok"] not in (True, False, None) or type(d["ok"]) is int:
+        raise Error("Datos inválidos")
+    if que == "transferencia":
+        x = db().execute("SELECT pa.id, pa.visto_bueno FROM pagos pa JOIN cuentas c ON c.id=pa.cuenta_id WHERE pa.id=? AND pa.metodo='Transferencia'", (xid,)).fetchone()
+    else:
+        x = db().execute("SELECT id, visto_bueno FROM dinero WHERE id=? AND tipo='gasto' AND turno_id IS NOT NULL", (xid,)).fetchone()
+    if not x:
+        raise Error("Eso ya no existe", 404)
+    if x["visto_bueno"] not in {True: (None, 0), False: (None,), None: (1,)}[d["ok"]]:  # otra pestaña lo revisó antes
+        raise Error("Eso ya se había revisado. Mira cómo quedó.", 409)
+    if que == "transferencia":
+        db().execute("UPDATE pagos SET visto_bueno=? WHERE id=?", (d["ok"], xid))
+    else:
+        db().execute("UPDATE dinero SET visto_bueno=?, rechazo=? WHERE id=?", (d["ok"], texto(d, "motivo", 200) if d["ok"] is False else None, xid))
+    return jsonify(ok=True)
+
+
+@app.post("/api/admin/turno/<int:tid>/recibido")
+@requiere("caja")
+@transaccion
+def api_turno_recibido(tid):
+    monto = entero(datos().get("monto"), 0, 10**9, "dinero recibido")
+    if not db().execute("UPDATE turnos SET recibido=?, recibido_en=? WHERE id=? AND cerrado IS NOT NULL AND entrega_a IS NOT NULL AND recibido IS NULL",
+                        (monto, ahora(), tid)).rowcount:
+        raise Error("Esa entrega ya se había confirmado", 409)
+    return jsonify(ok=True)
+
+
 def nombre_cajero_turno(cajero_id, nombre_cache):
     if cajero_id is None:
         return "Sin cajero"
@@ -1729,10 +1862,13 @@ def api_consolidado():
         key = "none" if cid is None else str(cid)
         if key not in por_cajero:
             por_cajero[key] = {"cajero_id": cid, "nombre": c["cajero_nombre"] or nombre_cajero_turno(cid, nombres),
-                               "ventas": 0, "efectivo": 0, "transferencias": 0, "tarjetas": 0, "propinas": 0, "diferencia": 0, "diferencia_banco": 0, "sin_contar": 0, "cierres": 0}
+                               "ventas": 0, "efectivo": 0, "transferencias": 0, "tarjetas": 0, "propinas": 0, "diferencia": 0, "diferencia_banco": 0, "sin_contar": 0, "cierres": 0,
+                               "cuentas": 0, "con_propina": 0, "no_llegaron": 0, "rechazados": 0}
         fila = por_cajero[key]
         fila["ventas"] += c["total"] or 0
         fila["propinas"] += c["propina"] or 0
+        fila["cuentas"] += 1
+        fila["con_propina"] += 1 if c["propina"] else 0
     for x in db().execute(
             "SELECT c.turno_id, t.cajero_id, j.nombre AS cajero_nombre, pa.metodo, pa.monto FROM pagos pa "
             "JOIN cuentas c ON c.id=pa.cuenta_id LEFT JOIN turnos t ON t.id=c.turno_id LEFT JOIN cajeros j ON j.id=t.cajero_id "
@@ -1741,7 +1877,8 @@ def api_consolidado():
         key = "none" if cid is None else str(cid)
         if key not in por_cajero:
             por_cajero[key] = {"cajero_id": cid, "nombre": x["cajero_nombre"] or nombre_cajero_turno(cid, nombres),
-                               "ventas": 0, "efectivo": 0, "transferencias": 0, "tarjetas": 0, "propinas": 0, "diferencia": 0, "diferencia_banco": 0, "sin_contar": 0, "cierres": 0}
+                               "ventas": 0, "efectivo": 0, "transferencias": 0, "tarjetas": 0, "propinas": 0, "diferencia": 0, "diferencia_banco": 0, "sin_contar": 0, "cierres": 0,
+                               "cuentas": 0, "con_propina": 0, "no_llegaron": 0, "rechazados": 0}
         if x["metodo"] == "Efectivo":
             por_cajero[key]["efectivo"] += x["monto"] or 0
         elif x["metodo"] == "Transferencia":
@@ -1756,11 +1893,15 @@ def api_consolidado():
         key = "none" if t["cajero_id"] is None else str(t["cajero_id"])
         if key not in por_cajero:
             por_cajero[key] = {"cajero_id": t["cajero_id"], "nombre": t["cajero_nombre"] or nombre_cajero_turno(t["cajero_id"], nombres),
-                               "ventas": 0, "efectivo": 0, "transferencias": 0, "tarjetas": 0, "propinas": 0, "diferencia": 0, "diferencia_banco": 0, "sin_contar": 0, "cierres": 0}
+                               "ventas": 0, "efectivo": 0, "transferencias": 0, "tarjetas": 0, "propinas": 0, "diferencia": 0, "diferencia_banco": 0, "sin_contar": 0, "cierres": 0,
+                               "cuentas": 0, "con_propina": 0, "no_llegaron": 0, "rechazados": 0}
         dif = diferencia_cierre(t)
         por_cajero[key]["diferencia"] += dif
         por_cajero[key]["diferencia_banco"] += diferencia_banco(t)
         por_cajero[key]["sin_contar"] += sin_contar(t)
+        no_llego, rechazado = rechazos(t["id"])
+        por_cajero[key]["no_llegaron"] += no_llego
+        por_cajero[key]["rechazados"] += rechazado
         por_cajero[key]["cierres"] += 1
 
     abiertas = []
@@ -1771,7 +1912,8 @@ def api_consolidado():
         abiertas.append({"id": t["id"], "cajero": t["cajero_nombre"] or nombre_cajero_turno(t["cajero_id"], nombres),
                          "abierto": t["abierto"], "base": t["base"], "esperado": q["esperado"],
                          "ventas": q["total_ventas"], "propinas": q["propinas"],
-                         "transferencias": q["por_metodo"]["Transferencia"]})
+                         "transferencias": q["por_metodo"]["Transferencia"], "base_asignada": t["base_asignada"],
+                         "retiros": sum(m["monto"] for m in q["movimientos"] if m["tipo"] == "retiro")})
 
     diferencia = sum(diferencia_cierre(t) for t in cierres)
     ganancia = ventas - costo_platos - gastos_caja - gastos_fijos
@@ -1783,10 +1925,15 @@ def api_consolidado():
                "diferencia_banco": sum(diferencia_banco(t) for t in cierres), "sin_contar": sum(sin_contar(t) for t in cierres)},
         cajeros=sorted(por_cajero.values(), key=lambda x: (-x["ventas"], x["nombre"])),
         abiertas=abiertas,
+        cancelados=pedidos_con_items(
+            "p.estado='anulado' AND p.anulado_en BETWEEN ? AND ?", (r_ini, r_fin))[::-1],
         cierres=[{"id": t["id"], "cajero": t["cajero_nombre"] or nombre_cajero_turno(t["cajero_id"], nombres),
                   "abierto": t["abierto"], "cerrado": t["cerrado"], "base": t["base"], "esperado": t["esperado"],
                   "contado": t["contado"], "transferencias": t["transferencias"], "transf_contado": t["transf_contado"],
-                  "resuelto_motivo": t["resuelto_motivo"],
+                  "resuelto_motivo": t["resuelto_motivo"] if t["resuelto"] else None,
+                  **{k: t[k] for k in ("base_asignada", "mesas_sin_cobrar", "entrega_a", "queda", "recibido", "recibido_en")},
+                  "no_llegaron": rechazos(t["id"])[0], "rechazados": rechazos(t["id"])[1],
+                  "retiros": sum(m["monto"] for m in cuadre(t)["movimientos"] if m["tipo"] == "retiro"),
                   "total_ventas": cuadre(t)["total_ventas"], "propinas": cuadre(t)["propinas"]} for t in cierres])
 
 

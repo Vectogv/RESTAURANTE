@@ -16,6 +16,7 @@ import {
   Wallet
 } from 'lucide-react';
 import { pesos, useConsulta } from './comun.jsx';
+import { BotonRetiro, Cancelados, PorRevisar } from './Control.jsx';
 import './flujo.css';
 import './negocio.css';
 
@@ -111,12 +112,14 @@ function Diferencia({ valor }) {
 }
 
 /** Una caja que nadie contó no "cuadra": se dice cuánto quedó sin verificar. */
-function Cuadre({ efectivo, banco, sinContar }) {
+function Cuadre({ efectivo, banco, sinContar, noLlegaron = 0, rechazados = 0 }) {
   return (
     <>
       {(efectivo !== 0 || !sinContar) && <Diferencia valor={efectivo} />}
       {banco !== 0 && <span className="fc-campo-ayuda">En el banco: <Diferencia valor={banco} /></span>}
       {sinContar > 0 && <span className="fc-campo-ayuda">Sin contar: <strong>{dinero(sinContar)}</strong></span>}
+      {noLlegaron > 0 && <span className="fc-campo-ayuda fc-negativo">No llegaron al banco: <strong>{dinero(noLlegaron)}</strong></span>}
+      {rechazados > 0 && <span className="fc-campo-ayuda fc-negativo">Gastos rechazados: <strong>{dinero(rechazados)}</strong></span>}
     </>
   );
 }
@@ -315,7 +318,7 @@ function Resumen({ total: t }) {
 }
 
 function Cajeros({ cajeros, total }) {
-  const hayPropinas = cajeros.some(c => c.propinas > 0);
+  const hayPropinas = cajeros.some(c => c.cuentas > 0);  // también en cero: así se nota quién no las anota
   const hayTarjetas = cajeros.some(c => c.tarjetas > 0);
   return (
     <Seccion
@@ -354,13 +357,13 @@ function Cajeros({ cajeros, total }) {
                   <td data-label="Efectivo">{dinero(c.efectivo)}</td>
                   <td data-label="Transferencias">{dinero(c.transferencias)}</td>
                   {hayTarjetas && <td data-label="Tarjetas">{dinero(c.tarjetas)}</td>}
-                  {hayPropinas && <td data-label="Propinas">{dinero(c.propinas)}</td>}
+                  {hayPropinas && <td data-label="Propinas">{dinero(c.propinas)}<span className="fc-campo-ayuda">En {c.con_propina} de {c.cuentas} {c.cuentas === 1 ? 'cuenta' : 'cuentas'}</span></td>}
                   <td data-label="Ventas">
                     <strong className="ng-oro">{dinero(c.ventas)}</strong>
                   </td>
                   <td data-label="Diferencia al cerrar">
                     {c.cierres > 0 ? (
-                      <Cuadre efectivo={c.diferencia} banco={c.diferencia_banco} sinContar={c.sin_contar} />
+                      <Cuadre efectivo={c.diferencia} banco={c.diferencia_banco} sinContar={c.sin_contar} noLlegaron={c.no_llegaron} rechazados={c.rechazados} />
                     ) : (
                       <span className="fc-vacio">Sin cierres</span>
                     )}
@@ -386,7 +389,13 @@ function Cajeros({ cajeros, total }) {
   );
 }
 
-function CajasAbiertas({ abiertas }) {
+/** Lo que el dueño entregó contra lo que escribió el cajero. */
+function BaseDistinta({ base, asignada }) {
+  if (asignada == null || asignada === base) return null;
+  return <span className="fc-campo-ayuda fc-negativo">Tú asignaste {dinero(asignada)}</span>;
+}
+
+function CajasAbiertas({ abiertas, recargar }) {
   return (
     <Seccion
       icono={LockKeyholeOpen}
@@ -420,7 +429,7 @@ function CajasAbiertas({ abiertas }) {
               <dl className="fc-desglose">
                 <div>
                   <dt>Base inicial</dt>
-                  <dd>{dinero(c.base)}</dd>
+                  <dd>{dinero(c.base)}<BaseDistinta base={c.base} asignada={c.base_asignada} /></dd>
                 </div>
                 <div>
                   <dt>Ventas del turno</dt>
@@ -436,7 +445,14 @@ function CajasAbiertas({ abiertas }) {
                   <dt>Transferencias</dt>
                   <dd>{dinero(c.transferencias)}</dd>
                 </div>
+                {c.retiros > 0 && (
+                  <div>
+                    <dt>Tus retiros</dt>
+                    <dd>−{dinero(c.retiros)}</dd>
+                  </div>
+                )}
               </dl>
+              <BotonRetiro caja={c} alGuardar={recargar} />
             </article>
           ))}
         </div>
@@ -477,7 +493,27 @@ function Cierres({ cierres }) {
                     <div>
                       <span>Base</span>
                       <strong>{dinero(c.base)}</strong>
+                      <BaseDistinta base={c.base} asignada={c.base_asignada} />
                     </div>
+                    {c.retiros > 0 && (
+                      <div>
+                        <span>Tus retiros</span>
+                        <strong>{dinero(c.retiros)}</strong>
+                      </div>
+                    )}
+                    {c.entrega_a && c.contado != null && (
+                      <div>
+                        <span>Entregó a {c.entrega_a}</span>
+                        <strong>{dinero(c.contado - (c.queda || 0))}</strong>
+                        {c.recibido != null && c.recibido !== c.contado - (c.queda || 0) && (
+                          <span className="fc-campo-ayuda fc-negativo">Tú recibiste {dinero(c.recibido)}</span>
+                        )}
+                        {c.queda > 0 && <span className="fc-campo-ayuda">Quedaron {dinero(c.queda)} en la caja</span>}
+                      </div>
+                    )}
+                    {c.mesas_sin_cobrar && (
+                      <p className="ng-resuelto fc-negativo">Cerró con mesas sin cobrar: {c.mesas_sin_cobrar}</p>
+                    )}
                     {c.resuelto_motivo && (
                       <p className="ng-resuelto">
                         <strong>Resuelto por el dueño</strong>
@@ -558,7 +594,8 @@ function Informe({ url }) {
           )}
 
           <Cajeros cajeros={d.cajeros} total={d.total} />
-          <CajasAbiertas abiertas={d.abiertas} />
+          <CajasAbiertas abiertas={d.abiertas} recargar={recargar} />
+          <Cancelados pedidos={d.cancelados} />
           <Cierres cierres={d.cierres} />
         </>
       )}
@@ -605,7 +642,6 @@ export default function Consolidado() {
           <h1>Consolidado</h1>
           <p>Revisa las ventas, la ganancia y las cajas del restaurante.</p>
         </div>
-        <span className="fc-estado fc-cerrada">Solo consulta</span>
       </header>
 
       <div className="ng-barra">
@@ -648,6 +684,8 @@ export default function Consolidado() {
           </button>
         </nav>
       </div>
+
+      <PorRevisar />
 
       <Informe key={url} url={url} />
 

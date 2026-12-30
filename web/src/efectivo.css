@@ -1324,12 +1324,13 @@
 }
 
 .fc-raiz .fc-campos-cierre {
-  grid-template-columns: minmax(0, 420px) minmax(170px, 210px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
 }
 
-.fc-raiz .fc-campos-cierre.fc-con-banco {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(165px, .55fr);
+.fc-raiz .fc-campos-cierre.fc-con-banco .fc-boton-cierre {
+  grid-column: 1 / -1;
+  margin-top: 0;
 }
 
 .fc-raiz .fc-campo-ayuda {
@@ -1636,16 +1637,6 @@
 
   .fc-raiz .fc-campos-movimiento > button {
     grid-column: 1 / -1;
-  }
-
-  .fc-raiz .fc-campos-cierre.fc-con-banco {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: end;
-  }
-
-  .fc-raiz .fc-campos-cierre.fc-con-banco .fc-boton-cierre {
-    grid-column: 1 / -1;
-    margin-top: 0;
   }
 
   .fc-raiz .fc-movimiento {

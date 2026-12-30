@@ -269,19 +269,24 @@ function Cajeros({ avisar }) {
   const [d, recargar] = useConsulta('/api/admin/cajeros', true);
   const [cambia, setCambia] = useState(null);
   const [resuelve, setResuelve] = useState(null);
+  const [base, setBase] = useState(null);
   const pendiente = d?.cajeros.find(c => c.id === resuelve);
   const hacer = async (f, listo) => { try { await f(); await recargar(); listo?.(); } catch (e) { avisar(e.message, true); } };
   const agregar = e => { e.preventDefault(); const f = e.target; hacer(() => api('/api/admin/cajero', Object.fromEntries(new FormData(f))), () => { f.reset(); avisar('Cajero agregado'); }); };
   const clave = e => { e.preventDefault(); const f = e.target; hacer(() => api(`/api/admin/cajero/${cambia.id}/clave`, { clave: new FormData(f).get('clave') }), () => { setCambia(null); avisar('Contraseña cambiada'); }); };
+  const guardarBase = e => { e.preventDefault(); const v = String(new FormData(e.target).get('base')).replace(/\D/g, ''); hacer(() => api(`/api/admin/cajero/${base.id}/base`, { base: v === '' ? null : +v }), () => { setBase(null); avisar('Base guardada'); }); };
   return <section className="tarjeta pila"><h2>Cajeros</h2><p className="suave">Ven las mesas, cobran y manejan el flujo de caja del día.</p>
-    {d?.cajeros.map(c => <div className="fila" key={c.id}><span><b>{c.nombre}</b><br /><span className="suave">{c.correo}</span>{c.pendientes.length > 0 && <span className="aviso-pendiente">{resumenPendientes(c.pendientes)}</span>}</span>
-      <span className="grupo-botones"><button onClick={() => setCambia(c)}>Contraseña</button>{c.pendientes.length > 0
+    {d?.cajeros.map(c => <div className="fila" key={c.id}><span><b>{c.nombre}</b><br /><span className="suave">{c.correo}{c.base != null && <><br />Base que le entregas: {pesos(c.base)}</>}</span>{c.pendientes.length > 0 && <span className="aviso-pendiente">{resumenPendientes(c.pendientes)}</span>}</span>
+      <span className="grupo-botones"><button onClick={() => setBase(c)}>Base</button><button onClick={() => setCambia(c)}>Contraseña</button>{c.pendientes.length > 0
         ? <button className="primario" onClick={() => setResuelve(c.id)}>Resolver pendiente</button>
         : <button className="peligro" onClick={() => confirm(`¿Quitar a ${c.nombre}? Perderá el acceso de inmediato.`) && hacer(() => api(`/api/admin/cajero/${c.id}/quitar`, {}))}>Quitar</button>}</span></div>)}
     {d?.cajeros.length === 0 && <p className="suave">Todavía no hay cajeros.</p>}
     <form className="pila" onSubmit={agregar}><label>Nombre<input name="nombre" maxLength="40" required /></label><label>Correo<input name="correo" type="email" maxLength="120" autoComplete="off" required /></label>
       <label>Contraseña (8 caracteres o más)<input name="clave" type="password" minLength="8" autoComplete="new-password" required /></label><button>Agregar cajero</button></form>
     {pendiente?.pendientes.length > 0 && <Pendientes cajero={pendiente} recargar={recargar} avisar={avisar} cerrar={() => setResuelve(null)} />}
+    {base && <Dialogo alCerrar={() => setBase(null)}><h2>Base de {base.nombre}</h2><p>El dinero que le entregas para empezar. Si al abrir la caja escribe otra cantidad, lo verás en Consolidado.</p>
+      <form className="pila" onSubmit={guardarBase}><label>Base (COP)<input {...CAMPO_PESOS} name="base" defaultValue={base.base == null ? '' : miles(base.base)} placeholder="Déjalo vacío para no controlarla" /></label>
+      <button className="primario">Guardar</button><button type="button" onClick={() => setBase(null)}>Cancelar</button></form></Dialogo>}
     {cambia && <Dialogo alCerrar={() => setCambia(null)}><h2>Contraseña de {cambia.nombre}</h2><form className="pila" onSubmit={clave}><label>Nueva contraseña<input name="clave" type="password" minLength="8" autoComplete="new-password" required /></label>
       <button className="primario">Guardar</button><button type="button" onClick={() => setCambia(null)}>Cancelar</button></form></Dialogo>}</section>;
 }
