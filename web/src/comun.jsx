@@ -10,6 +10,19 @@ export function suave(cambio) {
 
 
 export const miles = n => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
+/** Hora de algo: solo la hora si fue hoy; si no, también el día, para no confundirlo con hoy. */
+export function cuando(fecha) {
+  if (!fecha) return '–';
+  const [dia, hora = ''] = fecha.replace('T', ' ').split(' ');
+  const clave = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const hoy = new Date();
+  if (dia === clave(hoy)) return hora.slice(0, 5);
+  const ayer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1);
+  const [a, m, d] = dia.split('-').map(Number);
+  const texto = dia === clave(ayer) ? 'ayer' : new Date(a, m - 1, d).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
+  return `${texto}, ${hora.slice(0, 5)}`;
+}
+
 export const pesos = n => `$${miles(n)}\u00a0COP`;
 /** Para <input {...CAMPO_PESOS}>: pone los puntos de miles mientras se escribe. */
 export const CAMPO_PESOS = { inputMode: 'numeric', autoComplete: 'off', onInput: e => {

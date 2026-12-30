@@ -9,7 +9,7 @@ import {
   Utensils, Wine, X,
 } from 'lucide-react';
 import {
-  api, CAMPO_PESOS, Dialogo, ESTADO, pesos, useAviso, useConsulta,
+  api, CAMPO_PESOS, cuando, Dialogo, ESTADO, pesos, useAviso, useConsulta,
 } from './comun.jsx';
 import ControlMesas from './ControlMesas.jsx';
 import CancelarPedido from './CancelarPedido.jsx';
@@ -101,7 +101,7 @@ function activo(pedido) {
 }
 
 function horaPedido(fecha) {
-  return fecha ? fecha.slice(11, 16) : '—';
+  return fecha ? cuando(fecha) : '—';
 }
 
 function ultimoPedido(pedidos) {
@@ -120,10 +120,10 @@ function mensajeError(error) {
   return error?.message || 'No fue posible completar la operación. Intenta de nuevo.';
 }
 
-const duracion = n => n < 60 ? `${n} min` : `${Math.floor(n / 60)} h ${String(n % 60).padStart(2, '0')} min`;
+export const duracion = n => n < 60 ? `${n} min` : `${Math.floor(n / 60)} h ${String(n % 60).padStart(2, '0')} min`;
 
 /** Suma en pantalla los minutos que pasan entre una respuesta del servidor y la siguiente. */
-function useMinutos(minutos) {
+export function useMinutos(minutos) {
   const [, repintar] = useState(0);
   const recibido = useRef({ minutos, a: Date.now() });
   if (recibido.current.minutos !== minutos) recibido.current = { minutos, a: Date.now() };

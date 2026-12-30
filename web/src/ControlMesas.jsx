@@ -1,5 +1,5 @@
 import { Armchair } from 'lucide-react';
-import { pesos } from './comun.jsx';
+import { cuando, pesos } from './comun.jsx';
 import './mesas.css';
 
 const estados = {
@@ -53,7 +53,7 @@ export default function ControlMesas({
             const etiqueta = estados[estado];
             const valor = tieneCuenta ? pesos(total) : '—';
             const hora = tieneCuenta && abierta
-              ? abierta.slice(11, 16)
+              ? cuando(abierta)
               : null;
             const desde = hora ? `Desde ${hora}` : null;
 

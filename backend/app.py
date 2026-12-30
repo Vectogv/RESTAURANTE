@@ -325,6 +325,11 @@ def quien_soy():
     return p["nombre"] if p else "Administrador"
 
 
+def minutos_turno(t):
+    """Los cuenta el servidor: el reloj del aparato puede estar mal. Al abrir la caja va el minuto 1."""
+    return max(0, int((datetime.now() - datetime.fromisoformat(t["abierto"])).total_seconds() // 60)) + 1
+
+
 def turno_abierto(cajero_id=None):
     if cajero_id is None:
         if session.get("rol") != "cajero":
@@ -740,8 +745,7 @@ def api_caja():
         if x["metodo"] in por:
             por[x["metodo"]] = x["s"]
     t = turno_abierto() if session["rol"] == "cajero" else None
-    # Los minutos los cuenta el servidor: el reloj del aparato puede estar mal. Al abrir la caja va el minuto 1.
-    minutos = max(0, int((datetime.now() - datetime.fromisoformat(t["abierto"])).total_seconds() // 60)) + 1 if t else None
+    minutos = minutos_turno(t) if t else None
     return jsonify(mesas=mesas, ventas=ventas, por_metodo=por, total_dia=sum(por.values()),
                    caja_abierta=bool(t), caja_desde=t["abierto"] if t else None, caja_minutos=minutos,
                    meseros=[dict(w) for w in db().execute("SELECT id, nombre FROM meseros WHERE activo=1 ORDER BY nombre")])
@@ -1338,7 +1342,7 @@ def api_efectivo():
             "WHERE t.cerrado IS NOT NULL ORDER BY t.id DESC LIMIT 30").fetchall()]
     cierres_con_cuadre = [{**x, **cuadre(x)} for x in cierres]
     return jsonify(
-        turno={**dict(t), **cuadre(t), "cobros": cobros_turno(t["id"])} if t else None,
+        turno={**dict(t), **cuadre(t), "minutos": minutos_turno(t), "cobros": cobros_turno(t["id"])} if t else None,
         sin_turno=db().execute("SELECT COALESCE(SUM(total),0) FROM cuentas WHERE metodo<>'Anulada' AND turno_id IS NULL "
                                "AND cerrada LIKE ?", (ahora()[:10] + "%",)).fetchone()[0],
         cierres=cierres_con_cuadre)

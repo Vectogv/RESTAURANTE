@@ -26,8 +26,8 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { api, CAMPO_PESOS, pesos, useAviso, useConsulta } from './comun.jsx';
-import { Cobro } from './PuntoVenta.jsx';
+import { api, CAMPO_PESOS, cuando, pesos, useAviso, useConsulta } from './comun.jsx';
+import { Cobro, duracion, useMinutos } from './PuntoVenta.jsx';
 import './efectivo.css';
 
 const CUENTA_GUARDADA = 'fc-cuenta-seleccionada-v1';
@@ -211,10 +211,12 @@ function ErrorConsulta({ error, actualizar, ocupado }) {
 function Encabezado({
   turno,
   cargando,
+  sinConexion,
   icono: Icono = Banknote,
   titulo = 'Flujo de caja',
   detalle = 'Cobra mesas y controla el dinero del turno.',
 }) {
+  const minutos = useMinutos(turno?.minutos ?? 0);
   return (
     <header className="fc-cabecera">
       <div className="fc-identidad">
@@ -227,17 +229,16 @@ function Encabezado({
 
       {!cargando && (
         <div className="fc-indicadores">
-          <span className={`fc-estado ${turno ? 'fc-abierta' : 'fc-cerrada'}`}>
-            {turno
+          <span className={`fc-estado ${turno && !sinConexion ? 'fc-abierta' : 'fc-cerrada'}`} role="status">
+            {turno && !sinConexion
               ? <i aria-hidden="true" />
               : <LockKeyhole size={16} aria-hidden="true" />}
-            {turno ? 'Turno abierto' : 'Caja cerrada'}
+            {sinConexion ? 'Sin conexión' : turno ? 'En línea' : 'Caja cerrada'}
           </span>
           {turno && (
-            <span className="fc-desde">
+            <span className="fc-desde" title={turno.abrio ? `Caja abierta por ${turno.abrio}` : undefined}>
               <Clock3 size={16} aria-hidden="true" />
-              Desde {hora(turno.abierto)}
-              {turno.abrio ? ` · ${turno.abrio}` : ''}
+              Ingreso {cuando(turno.abierto)} · {duracion(minutos)}
             </span>
           )}
         </div>
@@ -298,7 +299,7 @@ function TarjetaMesa({ mesa, seleccionada, elegir, ocupado }) {
       <strong className="fc-mesa-total">{importe(mesa.total)}</strong>
       <span className="fc-mesa-hora">
         <Clock3 size={15} aria-hidden="true" />
-        Abierta a las {hora(mesa.abierta)}
+        Abierta {cuando(mesa.abierta)}
       </span>
       <span className={`fc-entrega ${faltan ? 'fc-pendiente' : 'fc-entregado'}`}>
         <Icono size={15} aria-hidden="true" />
@@ -363,7 +364,7 @@ function DetalleCuenta({
       <div className="fc-info-cuenta">
         <span>
           <Clock3 size={15} aria-hidden="true" />
-          Abierta a las {hora(mesa.abierta)}
+          Abierta {cuando(mesa.abierta)}
         </span>
         <span>{mesa.mesero || 'Sin mesero asignado'}</span>
       </div>
@@ -1149,7 +1150,7 @@ export default function Efectivo() {
     <main className="fc-raiz">
       {aviso}
 
-      <Encabezado turno={turno} />
+      <Encabezado turno={turno} sinConexion={Boolean(errorConsulta)} />
 
       {errorTurno && (
         <ErrorConsulta error={errorTurno} actualizar={refrescar} ocupado={ocupado} />
@@ -1415,7 +1416,7 @@ export function GastosEntradas() {
   return (
     <main className="fc-raiz">
       {aviso}
-      <Encabezado {...encabezado} turno={turno} cargando={!datos} />
+      <Encabezado {...encabezado} turno={turno} cargando={!datos} sinConexion={Boolean(error)} />
 
       {error && <ErrorConsulta error={error} actualizar={recargar} ocupado={ocupado} />}
 

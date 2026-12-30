@@ -2191,3 +2191,22 @@
 .fc-raiz .fc-personal .fc-etiqueta small { margin-left: 6px; color: #86efac; font-weight: 600; }
 .fc-raiz .fc-cargo { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 10px; }
 @media (max-width: 480px) { .fc-raiz .fc-cargo { grid-template-columns: minmax(0, 1fr); gap: 6px; } }
+
+/* ---------- versión compacta, igual que el punto de venta ---------- */
+.fc-raiz .fc-cabecera { padding: 0 0 .6rem; gap: .5rem .9rem; }
+.fc-raiz .fc-identidad { gap: .6rem; }
+.fc-raiz .fc-identidad > svg { width: 29px; height: 29px; }
+.fc-raiz .fc-identidad h1 { font-size: clamp(1.18rem, 1.9cqi, 1.5rem); }
+.fc-raiz .fc-identidad p { margin-top: .08rem; font-size: .8rem; }
+.fc-raiz .fc-indicadores { gap: .35rem; }
+.fc-raiz :is(.fc-estado, .fc-desde) { min-height: 34px; padding: .3rem .6rem; border-radius: 8px; font-size: .8rem; }
+.fc-raiz .fc-listado { gap: .65rem; padding: clamp(.65rem, 1cqi, .9rem); }
+.fc-raiz .fc-mesa { min-height: 0; gap: .4rem; padding: .75rem .85rem; }
+.fc-raiz .fc-mesa .fc-entrega { margin-top: .2rem; }
+@media (min-width: 1024px) {
+  .panel .p-contenido:not(.p-compacto):has(.fc-raiz .fc-indicadores) > .p-superior { display: none; }
+  .panel .p-contenido:not(.p-compacto) > main.fc-raiz { padding-top: .9rem; }
+}
+@media (max-width: 1023px) {
+  .panel:has(.fc-raiz .fc-indicadores) .p-conexion { display: none; }
+}
