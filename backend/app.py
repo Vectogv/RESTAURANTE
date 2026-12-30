@@ -181,8 +181,12 @@ def api_cambio():
         lleno = esperando >= ESPERAS_MAX
         if v == actual() and not lleno and request.args.get("ya") != "1":
             esperando += 1
+            se_fue = request.environ.get("waitress.client_disconnected", lambda: False)
+            limite = time.monotonic() + ESPERA_SEG
             try:
-                cambio.wait_for(lambda: v != actual(), ESPERA_SEG)
+                # Cada segundo mira si la persona cerró la página, para no guardarle el puesto.
+                while v == actual() and time.monotonic() < limite and not se_fue():
+                    cambio.wait(1)
             finally:
                 esperando -= 1
         r = jsonify(v=actual(), lleno=lleno)
@@ -1870,4 +1874,4 @@ if __name__ == "__main__":
         print(f"    Dueño (caja): {DEMO[0]}  contraseña: {'la de DUENO_CLAVE' if os.environ.get('DUENO_CLAVE') else DEMO[1]}")
         print(f"    Cocina, PIN:  {pines['cocina']}\n")
     print("  Deja esta ventana abierta. Ctrl+C para apagar.\n", flush=True)
-    serve(app, host="0.0.0.0", port=PUERTO, threads=HILOS, connection_limit=600)
+    serve(app, host="0.0.0.0", port=PUERTO, threads=HILOS, connection_limit=600, channel_request_lookahead=1)
