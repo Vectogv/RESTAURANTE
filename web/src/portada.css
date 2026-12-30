@@ -1,0 +1,772 @@
+.comensal .pl-inicio {
+  --c-fondo: #101a16;
+  --c-verde: #17382e;
+  --c-verde-oscuro: #10291f;
+  --c-superficie: #f6edd8;
+  --c-papel: #f6edd8;
+  --c-papel-claro: #fcf6e8;
+  --c-papel-sombra: #dfcdab;
+  --c-oro: #cda565;
+  --c-oro-claro: #efd39a;
+  --c-crema: #f6e9c9;
+  --c-cafe: #38251a;
+  --c-tinta: #38251a;
+  --c-noche: #101a16;
+  --c-blanco: #fcf6e8;
+  --c-suave: #67513e;
+  --c-bronce: #805528;
+  --c-borde: #bca27a;
+  --c-filete: #9e7b48;
+  --c-error: #8b3023;
+  --c-titulo: "Playfair Display Variable", Georgia, serif;
+  --c-texto: "Inter Variable", system-ui, sans-serif;
+  --c-clasica: Georgia, "Times New Roman", serif;
+  --c-ancho: 1160px;
+  --c-margen: clamp(16px, 5vw, 32px);
+  --c-seguro: env(safe-area-inset-bottom, 0px);
+  --c-superior: env(safe-area-inset-top, 0px);
+  --c-hoja:
+    linear-gradient(90deg, #91642e0b, transparent 6%, transparent 94%, #91642e0d),
+    radial-gradient(ellipse at 45% 27%, #fffaf0a6, transparent 78%),
+    linear-gradient(175deg, #f5ebd4, #f8efdc 55%, #f1e4c9);
+  --c-cuero:
+    radial-gradient(ellipse at 36% 23%, #42604c42, transparent 68%),
+    repeating-linear-gradient(37deg, #fcf4d604 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(127deg, #00000008 0 1px, transparent 1px 4px),
+    linear-gradient(115deg, #18382d, #153126 58%, #10291f);
+  color: var(--c-tinta);
+  font: 400 16px/1.5 var(--c-texto);
+}
+
+
+.comensal .pl-inicio h1,
+.comensal .pl-inicio h2,
+.comensal .pl-inicio h3,
+.comensal .pl-inicio p {
+  margin: 0;
+}
+
+.comensal .pl-inicio h1,
+.comensal .pl-inicio h2,
+.comensal .pl-inicio h3 {
+  color: var(--c-tinta);
+  font-family: var(--c-titulo);
+  font-weight: 590;
+  line-height: 1.2;
+  letter-spacing: -.018em;
+  text-wrap: balance;
+}
+
+.comensal .pl-inicio h1 {
+  font-size: clamp(1.9rem, 7.8vw, 2.7rem);
+}
+
+.comensal .pl-inicio h2 {
+  font-size: clamp(1.7rem, 6.5vw, 2.2rem);
+}
+
+.comensal .pl-inicio h3 {
+  font-size: 1.13rem;
+}
+
+.comensal .pl-inicio img {
+  display: block;
+  max-width: 100%;
+}
+
+.comensal .pl-inicio svg {
+  display: block;
+  flex: 0 0 auto;
+}
+
+.comensal .pl-inicio button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: 500 1rem/1.35 var(--c-texto);
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  overflow-wrap: anywhere;
+  transition:
+    background-color .16s ease,
+    color .16s ease,
+    border-color .16s ease,
+    box-shadow .16s ease,
+    transform .16s ease;
+}
+
+.comensal .pl-inicio button:disabled {
+  cursor: default;
+  opacity: .55;
+}
+
+.comensal .pl-inicio button:not(:disabled):active {
+  transform: translateY(1px);
+}
+
+.comensal .pl-inicio :focus-visible {
+  outline: 2px solid #754615;
+  outline-offset: 3px;
+}
+
+.comensal .pl-inicio :is(button, a, input, summary, h1, h2) {
+  scroll-margin-block: calc(105px + var(--c-superior)) calc(100px + var(--c-seguro));
+}
+
+.comensal .pl-inicio :focus-visible {
+  outline-color: #ffe2a4;
+}
+
+.comensal button.pl-dorado:focus-visible {
+  outline: 2px solid #704016;
+  outline-offset: 3px;
+}
+
+.comensal .pl-inicio button.pl-dorado:focus-visible {
+  outline-color: #fff0c4;
+}
+
+.comensal .pl-accesos svg,
+.comensal .pl-dorado svg {
+  stroke-width: 1.6;
+}
+
+.comensal button.pl-dorado {
+  display: flex;
+  width: 100%;
+  min-height: 54px;
+  gap: 10px;
+  padding: 12px 17px;
+  border: 1px solid #17382e;
+  border-radius: 4px;
+  background:
+    linear-gradient(180deg, #28503e, #173a2d);
+  box-shadow:
+    inset 0 0 0 3px #1b3b2f,
+    inset 0 0 0 4px #d6b573,
+    0 3px 6px #38251a1c;
+  color: #fff1cf;
+  font: 620 1.12rem/1.3 var(--c-titulo);
+  letter-spacing: .005em;
+  text-align: center;
+}
+
+.comensal button.pl-dorado:disabled {
+  background: #6e7162;
+  border-color: #6e7162;
+  box-shadow: inset 0 0 0 3px #6e7162, inset 0 0 0 4px #e2d3b9;
+  color: #fffaf0;
+  opacity: .75;
+}
+
+.comensal .pl-marca-lema {
+  margin-top: 10px;
+  color: inherit;
+  font: 550 .68rem/1.5 var(--c-texto);
+  letter-spacing: .19em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.comensal .pl-emblema {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+  color: inherit;
+  overflow: visible;
+}
+
+.comensal .pl-filete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 260px;
+  gap: 5px;
+  margin-inline: auto;
+  color: var(--c-filete);
+  pointer-events: none;
+}
+
+.comensal .pl-filete::before,
+.comensal .pl-filete::after {
+  content: "";
+  flex: 1 1 34px;
+  max-width: 78px;
+  min-width: 8px;
+  height: 4px;
+  border-block: 1px solid currentColor;
+  opacity: .78;
+}
+
+.comensal .pl-filete svg {
+  width: 76px;
+  max-width: 48%;
+  height: auto;
+}
+
+.comensal .pl-inicio {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0;
+  padding:
+    calc(12px + var(--c-superior))
+    clamp(9px, 3.2vw, 30px)
+    calc(14px + var(--c-seguro));
+  background:
+    radial-gradient(ellipse at 50% 45%, #344639, #17251d 64%, #0d1712);
+  color: var(--c-oro-claro);
+  isolation: isolate;
+}
+
+.comensal .pl-tapa {
+  --c-lomo-ancho: clamp(15px, 5vw, 28px);
+  --c-marco: clamp(12px, 3.9vw, 23px);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: min(100%, 510px);
+  min-width: 0;
+  min-height: calc(100svh - 26px - var(--c-superior) - var(--c-seguro));
+  padding:
+    calc(var(--c-marco) + 23px)
+    calc(var(--c-marco) + 10px)
+    calc(var(--c-marco) + 18px)
+    calc(var(--c-marco) + var(--c-lomo-ancho) + 10px);
+  border: 1px solid #57705a;
+  border-radius: 7px 12px 12px 7px;
+  background: var(--c-cuero);
+  box-shadow:
+    inset 0 1px 1px #ecdfae3b,
+    inset 0 0 0 3px #061d1580,
+    inset 0 0 0 4px #d8be8126,
+    inset -6px 0 12px #0003,
+    2px 2px 0 #b4a07c,
+    3px 4px 0 #6d5c42,
+    4px 6px 0 #11271e,
+    0 16px 32px #0007;
+  isolation: isolate;
+}
+
+.comensal .pl-tapa::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(90deg, #0002, transparent 15%, transparent 93%, #0002),
+    radial-gradient(ellipse at center, transparent 55%, #091b1270);
+  pointer-events: none;
+  content: "";
+}
+
+.comensal .pl-lomo {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--c-lomo-ancho);
+  border-right: 1px solid #0b1d16;
+  border-radius: 6px 0 0 6px;
+  background:
+    linear-gradient(
+      90deg,
+      #091a14 0%,
+      #314c3a 24%,
+      #294635 46%,
+      #142e22 72%,
+      #071b13 89%,
+      #35513e 100%
+    );
+  box-shadow: 3px 0 5px #0003, 5px 0 0 #ede4ad0b;
+  pointer-events: none;
+}
+
+.comensal .pl-lomo i {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  height: 8px;
+  border-block: 1px solid #b49455;
+  background: linear-gradient(#0002, #ffffff12, #0003);
+  box-shadow: 0 2px 2px #0005;
+}
+
+.comensal .pl-lomo i:nth-child(1) {
+  top: 10%;
+}
+
+.comensal .pl-lomo i:nth-child(2) {
+  top: 15%;
+}
+
+.comensal .pl-lomo i:nth-child(3) {
+  bottom: 15%;
+}
+
+.comensal .pl-lomo i:nth-child(4) {
+  bottom: 10%;
+}
+
+.comensal .pl-marco-tapa,
+.comensal .pl-esquinas {
+  position: absolute;
+  inset:
+    var(--c-marco)
+    var(--c-marco)
+    var(--c-marco)
+    calc(var(--c-marco) + var(--c-lomo-ancho));
+  pointer-events: none;
+}
+
+.comensal .pl-marco-tapa {
+  border: 1px solid #b7985e;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #0002, inset 0 0 0 1px #0002;
+}
+
+.comensal .pl-marco-tapa::before {
+  position: absolute;
+  inset: 6px;
+  border: 1px solid #a98b51;
+  border-radius: 2px;
+  content: "";
+}
+
+.comensal .pl-marco-tapa::after {
+  position: absolute;
+  inset: 9px;
+  border: 1px solid #d4b87938;
+  content: "";
+}
+
+.comensal .pl-esquinas {
+  color: #d6b579;
+}
+
+.comensal .pl-esquina {
+  position: absolute;
+  width: clamp(46px, 14vw, 76px);
+  height: auto;
+}
+
+.comensal .pl-esquina-0 {
+  top: -1px;
+  left: -1px;
+}
+
+.comensal .pl-esquina-1 {
+  top: -1px;
+  right: -1px;
+  transform: scaleX(-1);
+}
+
+.comensal .pl-esquina-2 {
+  bottom: -1px;
+  left: -1px;
+  transform: scaleY(-1);
+}
+
+.comensal .pl-esquina-3 {
+  bottom: -1px;
+  right: -1px;
+  transform: scale(-1);
+}
+
+.comensal .pl-tapa-interior {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  min-width: 0;
+  width: 100%;
+  gap: clamp(9px, 1.9svh, 20px);
+  padding: 8px 5px;
+  text-align: center;
+  text-shadow: 0 1px 1px #0008;
+}
+
+.comensal .pl-edicion,
+.comensal .pl-pie-tapa {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: center;
+}
+
+.comensal .pl-edicion {
+  color: #e4c58a;
+  font: 500 .72rem/1.5 var(--c-texto);
+  letter-spacing: .32em;
+  text-transform: uppercase;
+}
+
+.comensal .pl-edicion span,
+.comensal .pl-pie-tapa span {
+  position: relative;
+  width: clamp(20px, 8vw, 44px);
+  height: 1px;
+  background: currentColor;
+}
+
+.comensal .pl-edicion span::after {
+  position: absolute;
+  top: -2px;
+  right: 0;
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  content: "";
+  transform: rotate(45deg);
+}
+
+.comensal .pl-edicion span:last-child {
+  transform: rotate(180deg);
+}
+
+.comensal .pl-paisaje {
+  display: grid;
+  place-items: center;
+  width: min(88%, clamp(158px, 28svh, 256px));
+  max-width: 100%;
+  aspect-ratio: 240 / 232;
+  color: #e3c187;
+  filter: drop-shadow(0 1px 1px #0008);
+}
+
+.comensal .pl-paisaje .pl-monograma {
+  color: #f0d39c;
+}
+
+.comensal .pl-inicio-marca {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  gap: 9px;
+}
+
+.comensal .pl-inicio .pl-nombre-tapa {
+  color: #f0d49c;
+  font: 560 clamp(2.15rem, 10.5vw, 3.9rem)/1.13 var(--c-titulo);
+  letter-spacing: -.04em;
+  text-shadow: 0 2px 2px #0007;
+}
+
+.comensal .pl-inicio .pl-marca-lema {
+  margin: 0;
+  color: #ecd5a5;
+  font-size: clamp(.6rem, 2.7vw, .76rem);
+  letter-spacing: .18em;
+  font-weight: 500;
+}
+
+.comensal .pl-floron-tapa {
+  width: 78%;
+  max-width: 240px;
+  color: #c9a568;
+}
+
+.comensal .pl-bienvenida {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  max-width: 350px;
+  gap: clamp(13px, 2.2svh, 21px);
+}
+
+.comensal .pl-mesa {
+  max-width: 100%;
+  color: inherit;
+  font-size: .76rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: .08em;
+  text-align: center;
+}
+
+.comensal .pl-mesa-tapa {
+  color: #f7e8c5;
+  font: italic 1.16rem/1.35 var(--c-clasica);
+  letter-spacing: .035em;
+}
+
+.comensal .pl-inicio button.pl-dorado {
+  min-height: 55px;
+  border: 1px solid #eed49e;
+  border-radius: 4px;
+  background: linear-gradient(165deg, #f0d49a, #d7b171 80%, #cea363);
+  box-shadow:
+    inset 0 0 0 3px #dfbd81,
+    inset 0 0 0 4px #79532b,
+    0 4px 9px #0004;
+  color: #1b2d21;
+  text-shadow: none;
+}
+
+.comensal .pl-inicio button.pl-ver-carta {
+  width: min(100%, 280px);
+  font-size: 1.22rem;
+  font-weight: 690;
+}
+
+.comensal .pl-accesos {
+  display: flex;
+  justify-content: space-evenly;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+  gap: 2px;
+}
+
+.comensal .pl-accesos button {
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 58px;
+  padding: 5px 1px;
+  color: #f3e3bd;
+  font-size: clamp(.7rem, 2.9vw, .8rem);
+  font-weight: 450;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.comensal .pl-accesos svg {
+  width: 23px;
+  height: 23px;
+  color: #e0bd7e;
+  stroke-width: 1.45;
+}
+
+.comensal .pl-pie-tapa {
+  gap: 9px;
+  color: #c9a568;
+}
+
+.comensal .pl-pie-tapa svg {
+  width: 25px;
+  height: 23px;
+}
+
+.comensal .pl-pie-tapa span {
+  width: 30px;
+  opacity: .75;
+}
+
+@media (hover: hover) {
+
+  .comensal .pl-accesos button:hover {
+    background-color: #ecc97f17;
+    color: #ffe4ab;
+  }
+
+  .comensal button.pl-dorado:not(:disabled):hover {
+    background: linear-gradient(180deg, #356047, #204532);
+    box-shadow:
+      inset 0 0 0 3px #214433,
+      inset 0 0 0 4px #e4c483,
+      0 4px 10px #38251a26;
+  }
+
+  .comensal .pl-inicio button.pl-dorado:not(:disabled):hover {
+    background: linear-gradient(165deg, #f6dfae, #e3bd7a);
+    box-shadow:
+      inset 0 0 0 3px #e9c98d,
+      inset 0 0 0 4px #79532b,
+      0 5px 12px #0005;
+  }
+}
+
+@media (max-width: 390px) {
+  .comensal .pl-tapa {
+    --c-marco: 12px;
+    --c-lomo-ancho: 15px;
+  }
+
+  .comensal .pl-tapa-interior {
+    padding-inline: 2px;
+  }
+
+  .comensal .pl-edicion {
+    font-size: .66rem;
+  }
+
+  .comensal .pl-accesos button {
+    font-size: .7rem;
+  }
+
+  .comensal .pl-accesos svg {
+    width: 21px;
+    height: 21px;
+  }
+}
+
+@media (max-width: 340px) {
+  .comensal .pl-inicio {
+    padding-inline: 8px;
+  }
+
+  .comensal .pl-tapa {
+    padding-inline: 34px 19px;
+  }
+
+  .comensal .pl-inicio .pl-nombre-tapa {
+    font-size: 2.08rem;
+  }
+
+  .comensal .pl-inicio .pl-marca-lema {
+    font-size: .58rem;
+    letter-spacing: .135em;
+  }
+
+  .comensal .pl-accesos {
+    flex-wrap: wrap;
+  }
+
+  .comensal .pl-accesos button {
+    flex-basis: 42%;
+    min-height: 53px;
+    font-size: .76rem;
+  }
+}
+
+@media (max-height: 680px) {
+  .comensal .pl-tapa-interior {
+    gap: 10px;
+  }
+
+  .comensal .pl-paisaje {
+    width: min(72%, 155px);
+  }
+
+  .comensal .pl-bienvenida {
+    gap: 12px;
+  }
+
+  .comensal .pl-pie-tapa {
+    display: none;
+  }
+}
+
+@media (min-width: 461px) {
+  .comensal .pl-inicio {
+    padding-block:
+      calc(24px + var(--c-superior))
+      calc(28px + var(--c-seguro));
+  }
+
+  .comensal .pl-tapa {
+    min-height: min(820px, calc(100svh - 52px - var(--c-superior) - var(--c-seguro)));
+    padding-top: 52px;
+    padding-bottom: 43px;
+  }
+
+  .comensal .pl-paisaje {
+    width: min(75%, clamp(174px, 27svh, 246px));
+  }
+
+  .comensal .pl-tapa-interior {
+    gap: clamp(13px, 2svh, 23px);
+  }
+}
+
+@media (min-width: 900px) {
+  .comensal .pl-inicio {
+    --c-margen: clamp(26px, 4.2vw, 54px);
+    --c-pliegue: 24px;
+    --c-espacio-pagina: clamp(36px, 4.2vw, 60px);
+  }
+
+  .comensal .pl-inicio {
+    padding-block:
+      calc(32px + var(--c-superior))
+      calc(38px + var(--c-seguro));
+  }
+
+  .comensal .pl-tapa {
+    --c-lomo-ancho: 28px;
+    --c-marco: 22px;
+    width: min(100%, 535px);
+    min-height: min(815px, calc(100svh - 70px - var(--c-superior) - var(--c-seguro)));
+    padding-top: 52px;
+    padding-bottom: 43px;
+  }
+
+  .comensal .pl-inicio .pl-nombre-tapa {
+    font-size: clamp(3.2rem, 5vw, 3.9rem);
+  }
+}
+
+.comensal .pl-inicio {
+  perspective: 1500px;
+}
+
+.comensal .pl-abriendo .pl-tapa {
+  transform-origin: left center;
+  animation: pl-abrir .44s cubic-bezier(.45, .05, .6, 1) both;
+}
+
+@keyframes pl-abrir {
+  to {
+    transform: rotateY(-88deg);
+    filter: brightness(.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comensal .pl-inicio,
+  .comensal .pl-inicio *,
+  .comensal .pl-inicio *::before,
+  .comensal .pl-inicio *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .comensal .pl-inicio button:not(:disabled):active {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .comensal .pl-inicio :focus-visible,
+  .comensal button.pl-dorado:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 3px;
+  }
+
+  .comensal .pl-tapa,
+  .comensal .pl-dorado {
+    border: 1px solid ButtonText;
+  }
+
+  .comensal .pl-lomo {
+    display: none;
+  }
+}

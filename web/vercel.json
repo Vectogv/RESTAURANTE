@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/api/:ruta*", "destination": "https://CAMBIAR-POR-TU-BACKEND.up.railway.app/api/:ruta*" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
+}

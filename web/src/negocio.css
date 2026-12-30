@@ -1,0 +1,1393 @@
+.panel .flujo.ng-pagina {
+  --fc-fondo: #161b1b;
+  --fc-borde: #2b3333;
+  --fc-texto: #f4f6f5;
+  --fc-secundario: #bac6c3;
+  --fc-oro: #e5b64e;
+  --fc-oro-claro: #f3cb76;
+  --fc-verde: #86e8a6;
+  --fc-rojo: #ff9999;
+  --fc-azul: #9bd2ff;
+  --fc-violeta: #cbbaff;
+  --ng-fondo: #101515;
+  --ng-control: #202827;
+  --ng-borde-control: #586966;
+  --ng-borde-campo: #697c78;
+  --ng-verde-claro: #abf1be;
+  --ng-espacio: clamp(14px, 1.8vw, 22px);
+  color-scheme: dark;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel .flujo.ng-pagina > *,
+.panel .flujo.ng-pagina :where(
+  article,
+  section,
+  div,
+  header,
+  nav,
+  fieldset,
+  form,
+  label,
+  li,
+  strong,
+  span
+) {
+  min-width: 0;
+}
+
+.panel .flujo.ng-pagina h3 {
+  margin: 0;
+  color: var(--fc-texto);
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+}
+
+.panel .flujo.ng-pagina .ng-oro {
+  color: var(--fc-oro-claro);
+}
+
+.panel .flujo.ng-pagina .ng-fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.panel .flujo.ng-pagina .ng-boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  margin: 0;
+  padding: 10px 15px;
+  border: 1px solid var(--ng-borde-control);
+  border-radius: 9px;
+  background: var(--ng-control);
+  color: #edf3f1;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.panel .flujo.ng-pagina .ng-boton:hover:not(:disabled) {
+  background: #303b39;
+  border-color: #81938f;
+}
+
+.panel .flujo.ng-pagina .ng-boton:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.panel .flujo.ng-pagina .ng-boton.ng-primario,
+.panel .flujo.ng-pagina .ng-boton[aria-pressed="true"] {
+  color: #191406;
+  background: var(--fc-oro);
+  border-color: #edc568;
+  font-weight: 700;
+}
+
+.panel .flujo.ng-pagina .ng-boton.ng-primario:hover:not(:disabled),
+.panel .flujo.ng-pagina .ng-boton[aria-pressed="true"]:hover:not(:disabled) {
+  background: #f1c76b;
+  border-color: #f5d389;
+}
+
+.panel .flujo.ng-pagina .ng-boton.ng-quitar {
+  background: transparent;
+  color: #ffaeae;
+  border-color: #805052;
+}
+
+.panel .flujo.ng-pagina .ng-boton.ng-quitar:hover:not(:disabled) {
+  background: #3c2022;
+  border-color: #b36969;
+}
+
+.panel .flujo.ng-pagina .ng-boton.ng-peligro {
+  background: #a33238;
+  color: #fff;
+  border-color: #e16c72;
+}
+
+.panel .flujo.ng-pagina .ng-boton.ng-peligro:hover:not(:disabled) {
+  background: #ba3e45;
+  border-color: #f18c91;
+}
+
+.panel .flujo.ng-pagina .ng-boton.ng-flecha {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+
+.panel .flujo.ng-pagina .ng-boton:focus-visible,
+.panel .flujo.ng-pagina .ng-formulario input:focus-visible,
+.panel .flujo.ng-pagina .ng-formulario select:focus-visible,
+.panel .flujo.ng-pagina .ng-formulario .fc-marca input:focus-visible {
+  outline: 3px solid #f6d27f;
+  outline-offset: 3px;
+}
+
+.panel .flujo.ng-pagina .ng-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.panel .flujo.ng-pagina .ng-periodos {
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--fc-borde);
+  border-radius: 12px;
+  background: var(--fc-fondo);
+}
+
+.panel .flujo.ng-pagina .ng-periodos .ng-boton {
+  min-width: 76px;
+  padding-inline: 14px;
+  background: transparent;
+  border-color: transparent;
+  color: #d3ddda;
+  border-radius: 8px;
+}
+
+.panel .flujo.ng-pagina .ng-periodos .ng-boton[aria-pressed="true"] {
+  background: var(--fc-oro);
+  color: #191406;
+  border-color: #edc568;
+}
+
+.panel .flujo.ng-pagina .ng-navegacion {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 340px);
+  max-width: 100%;
+}
+
+.panel .flujo.ng-pagina .ng-navegacion strong {
+  text-align: center;
+  color: var(--fc-texto);
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 650;
+}
+
+.panel .flujo.ng-pagina .ng-rango {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: -4px;
+  color: var(--fc-secundario);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.panel .flujo.ng-pagina .ng-rango svg {
+  color: var(--fc-oro);
+}
+
+.panel .flujo.ng-pagina .ng-resumen,
+.panel .flujo.ng-pagina .ng-tres {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.panel .flujo.ng-pagina .ng-tres {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.panel .flujo.ng-pagina .ng-principal,
+.panel .flujo.ng-pagina .ng-indicador {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  min-width: 0;
+}
+
+.panel .flujo.ng-pagina .ng-principal .fc-desglose {
+  margin-top: 0;
+}
+
+.panel .flujo.ng-pagina .ng-principal .fc-desglose dd {
+  font-size: 14px;
+}
+
+.panel .flujo.ng-pagina .ng-principal .fc-aclaracion {
+  margin-top: auto;
+}
+
+.panel .flujo.ng-pagina .ng-principal .fc-cantidad,
+.panel .flujo.ng-pagina .ng-principal .fc-total-ventas {
+  font-size: clamp(26px, 3.45cqi, 36px);
+  line-height: 1.2;
+}
+
+.panel .flujo.ng-pagina .ng-ventas {
+  background: linear-gradient(120deg, #302819 0%, #211f18 65%, #242219 100%);
+  border-color: #69542a;
+}
+
+.panel .flujo.ng-pagina .ng-ventas .fc-cantidad,
+.panel .flujo.ng-pagina .ng-ventas .fc-total-ventas {
+  color: var(--fc-oro-claro);
+}
+
+.panel .flujo.ng-pagina .ng-ventas .fc-desglose,
+.panel .flujo.ng-pagina .ng-ventas .fc-aclaracion {
+  border-color: #55482e;
+}
+
+.panel .flujo.ng-pagina .ng-ventas .fc-icono-dorado {
+  background: var(--fc-oro);
+  color: #201a0b;
+}
+
+.panel .flujo.ng-pagina .ng-ventas .fc-medio-titulo p,
+.panel .flujo.ng-pagina .ng-ventas .fc-aclaracion,
+.panel .flujo.ng-pagina .ng-ventas .fc-desglose dt {
+  color: #dbcfb4;
+}
+
+.panel .flujo.ng-pagina .ng-perdida {
+  background: linear-gradient(135deg, #302021, var(--fc-fondo) 80%);
+  border-color: #714347;
+}
+
+.panel .flujo.ng-pagina .ng-perdida .fc-desglose {
+  border-color: #533538;
+}
+
+.panel .flujo.ng-pagina .ng-icono-rojo {
+  color: #ffb5b5;
+  background: #51292c;
+}
+
+.panel .flujo.ng-pagina .ng-indicador .fc-cantidad {
+  margin-top: auto;
+  font-size: clamp(22px, 2.65cqi, 30px);
+  letter-spacing: -0.7px;
+}
+
+.panel .flujo.ng-pagina .ng-indicador .fc-medio-titulo {
+  gap: 11px;
+}
+
+.panel .flujo.ng-pagina .ng-indicador .fc-icono {
+  flex-basis: 41px;
+  width: 41px;
+  height: 41px;
+  border-radius: 11px;
+}
+
+.panel .flujo.ng-pagina .ng-seccion.fc-panel {
+  padding: 0;
+}
+
+.panel .flujo.ng-pagina .ng-seccion .fc-seccion-titulo {
+  flex-wrap: wrap;
+  padding: 20px var(--ng-espacio);
+}
+
+.panel .flujo.ng-pagina .ng-seccion .fc-seccion-titulo h2 {
+  flex: 0 1 auto;
+}
+
+.panel .flujo.ng-pagina .ng-ayuda-seccion {
+  margin-top: -9px;
+  padding: 0 var(--ng-espacio) 18px;
+  color: var(--fc-secundario);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.panel .flujo.ng-pagina .ng-vacio {
+  padding: 22px var(--ng-espacio);
+  color: var(--fc-secundario);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.panel .flujo.ng-pagina .ng-seccion > .ng-vacio {
+  border-top: 1px solid var(--fc-borde);
+}
+
+.panel .flujo.ng-pagina .ng-tabla {
+  width: 100%;
+  border: 0;
+  border-spacing: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: var(--fc-texto);
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel .flujo.ng-pagina .ng-tabla th,
+.panel .flujo.ng-pagina .ng-tabla td {
+  padding: 17px 12px;
+  border: 0;
+  border-top: 1px solid var(--fc-borde);
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.panel .flujo.ng-pagina .ng-tabla th {
+  padding-block: 13px;
+  background: #1e2525;
+  color: #dce4e2;
+  font-weight: 650;
+}
+
+.panel .flujo.ng-pagina .ng-tabla th:first-child,
+.panel .flujo.ng-pagina .ng-tabla td:first-child {
+  padding-left: var(--ng-espacio);
+}
+
+.panel .flujo.ng-pagina .ng-tabla th:last-child,
+.panel .flujo.ng-pagina .ng-tabla td:last-child {
+  padding-right: var(--ng-espacio);
+  text-align: right;
+}
+
+.panel .flujo.ng-pagina .ng-tabla tbody tr:hover {
+  background: #ffffff03;
+}
+
+.panel .flujo.ng-pagina .ng-cajeros th:first-child {
+  width: 17%;
+}
+
+.panel .flujo.ng-pagina .ng-cajeros th:nth-child(2) {
+  width: 15%;
+}
+
+.panel .flujo.ng-pagina .ng-cajeros th:nth-child(3) {
+  width: 17%;
+}
+
+.panel .flujo.ng-pagina .ng-cajeros th:nth-child(4) {
+  width: 14%;
+}
+
+.panel .flujo.ng-pagina .ng-cajeros th:nth-child(5) {
+  width: 16%;
+}
+
+.panel .flujo.ng-pagina .ng-cajeros th:last-child {
+  width: 21%;
+}
+
+.panel .flujo.ng-pagina .ng-cajeros :is(th, td):not(:first-child) {
+  text-align: right;
+}
+
+.panel .flujo.ng-pagina .ng-cajeros td {
+  vertical-align: middle;
+}
+
+.panel .flujo.ng-pagina .ng-persona {
+  display: grid;
+  gap: 4px;
+}
+
+.panel .flujo.ng-pagina .ng-persona strong {
+  font-size: 15px;
+}
+
+.panel .flujo.ng-pagina .ng-persona span {
+  color: var(--fc-secundario);
+  font-size: 13px;
+}
+
+.panel .flujo.ng-pagina .ng-pie-tabla {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 17px var(--ng-espacio);
+  border-top: 1px solid var(--fc-borde);
+  color: #e2ebe8;
+  font-size: 14px;
+}
+
+.panel .flujo.ng-pagina .ng-cierres th:first-child {
+  width: 24%;
+}
+
+.panel .flujo.ng-pagina .ng-cierres th:nth-child(2),
+.panel .flujo.ng-pagina .ng-cierres th:nth-child(3) {
+  width: 28%;
+}
+
+.panel .flujo.ng-pagina .ng-cierres th:last-child {
+  width: 20%;
+}
+
+.panel .flujo.ng-pagina .ng-cierres .ng-oro {
+  font-size: 15px;
+}
+
+.panel .flujo.ng-pagina .ng-turno {
+  display: grid;
+  gap: 8px;
+}
+
+.panel .flujo.ng-pagina .ng-turno > strong {
+  font-size: 15px;
+}
+
+.panel .flujo.ng-pagina .ng-turno > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 3px 8px;
+}
+
+.panel .flujo.ng-pagina .ng-turno > div > span,
+.panel .flujo.ng-pagina .ng-fecha span {
+  color: var(--fc-secundario);
+  font-size: 12px;
+}
+
+.panel .flujo.ng-pagina .ng-fecha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 3px 6px;
+}
+
+.panel .flujo.ng-pagina .ng-abiertas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 14px;
+  padding: 0 var(--ng-espacio) var(--ng-espacio);
+}
+
+.panel .flujo.ng-pagina .ng-caja-abierta {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  padding: 17px;
+  background: linear-gradient(135deg, #192923, #131b18 80%);
+  border: 1px solid #355444;
+  border-radius: 12px;
+}
+
+.panel .flujo.ng-pagina .ng-caja-abierta .fc-estado {
+  padding: 5px 9px;
+  font-size: 12px;
+}
+
+.panel .flujo.ng-pagina .ng-esperado {
+  display: grid;
+  gap: 5px;
+}
+
+.panel .flujo.ng-pagina .ng-esperado span {
+  color: var(--fc-secundario);
+  font-size: 13px;
+}
+
+.panel .flujo.ng-pagina .ng-esperado strong {
+  color: var(--ng-verde-claro);
+  font-size: clamp(21px, 2.5cqi, 26px);
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -0.6px;
+}
+
+.panel .flujo.ng-pagina .ng-info,
+.panel .flujo.ng-pagina .ng-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 11px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.panel .flujo.ng-pagina .ng-info {
+  background: #17251f;
+  border: 1px solid #355444;
+  color: #c4ebd0;
+}
+
+.panel .flujo.ng-pagina .ng-info svg {
+  color: var(--fc-verde);
+}
+
+.panel .flujo.ng-pagina .ng-info p,
+.panel .flujo.ng-pagina .ng-error p {
+  flex: 1 1 190px;
+}
+
+.panel .flujo.ng-pagina .ng-error,
+.panel .flujo.ng-pagina .ng-error-texto {
+  color: #ffb4b4;
+  background: #351f21;
+  border: 1px solid #754044;
+}
+
+.panel .flujo.ng-pagina .ng-error-texto {
+  padding: 12px 14px;
+  border-radius: 9px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.panel .flujo.ng-pagina .ng-nota {
+  color: var(--fc-secundario);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.panel .flujo.ng-pagina .ng-categorias {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 34px;
+  margin: 0;
+  padding: 0 var(--ng-espacio) var(--ng-espacio);
+  list-style: none;
+}
+
+.panel .flujo.ng-pagina .ng-categorias li {
+  display: grid;
+  align-content: end;
+  gap: 9px;
+  font-size: 14px;
+}
+
+.panel .flujo.ng-pagina .ng-categorias .ng-fila > span {
+  color: #d5dfdc;
+}
+
+.panel .flujo.ng-pagina .ng-categorias strong {
+  text-align: right;
+}
+
+.panel .flujo.ng-pagina .ng-pista {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #303938;
+}
+
+.panel .flujo.ng-pagina .ng-pista span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--fc-oro);
+}
+
+.panel .flujo.ng-pagina .ng-confirmaciones {
+  background: linear-gradient(120deg, #2b251a, #1d1d18 80%);
+  border-color: #735b2e;
+}
+
+.panel .flujo.ng-pagina .ng-confirmaciones .fc-contador {
+  color: #f6d78e;
+  background: #493a20;
+}
+
+.panel .flujo.ng-pagina .ng-confirmaciones .ng-ayuda-seccion {
+  color: #e1d3b6;
+}
+
+.panel .flujo.ng-pagina .ng-lista-gastos {
+  margin: 0;
+  padding: 0 var(--ng-espacio);
+  list-style: none;
+}
+
+.panel .flujo.ng-pagina .ng-gasto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: 14px 20px;
+  padding: 19px 0;
+  border-top: 1px solid var(--fc-borde);
+}
+
+.panel .flujo.ng-pagina .ng-confirmaciones .ng-gasto {
+  border-color: #51452c;
+}
+
+.panel .flujo.ng-pagina .ng-gasto-info {
+  display: grid;
+  gap: 7px;
+}
+
+.panel .flujo.ng-pagina .ng-gasto-titulo,
+.panel .flujo.ng-pagina .ng-detalles,
+.panel .flujo.ng-pagina .ng-mensual,
+.panel .flujo.ng-pagina .ng-acciones {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.panel .flujo.ng-pagina .ng-gasto-titulo h3 {
+  font-size: 16px;
+}
+
+.panel .flujo.ng-pagina .ng-detalles {
+  color: var(--fc-secundario);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.panel .flujo.ng-pagina .ng-detalles > :not(:first-child) {
+  padding-left: 12px;
+  border-left: 1px solid #52615e;
+}
+
+.panel .flujo.ng-pagina .ng-mensual {
+  gap: 5px;
+}
+
+.panel .flujo.ng-pagina .ng-pendiente {
+  color: #abd9ff;
+  background: #1a3243;
+  border-color: #385e75;
+}
+
+.panel .flujo.ng-pagina .ng-gasto-valor {
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  max-width: 100%;
+  text-align: right;
+}
+
+.panel .flujo.ng-pagina .ng-gasto-valor span {
+  color: var(--fc-secundario);
+  font-size: 12px;
+}
+
+.panel .flujo.ng-pagina .ng-gasto-valor strong {
+  color: var(--fc-texto);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.3px;
+}
+
+.panel .flujo.ng-pagina .ng-confirmaciones .ng-gasto-valor strong {
+  color: var(--fc-oro-claro);
+}
+
+.panel .flujo.ng-pagina .ng-acciones {
+  grid-column: 1 / -1;
+  gap: 9px;
+}
+
+.panel .flujo.ng-pagina .ng-acciones .ng-boton {
+  padding-inline: 13px;
+}
+
+.panel .flujo.ng-pagina .ng-sin-gastos {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+  padding: 34px var(--ng-espacio);
+  text-align: center;
+}
+
+.panel .flujo.ng-pagina .ng-sin-gastos p {
+  max-width: 410px;
+}
+
+.panel .flujo.ng-pagina dialog {
+  position: fixed;
+  width: min(540px, calc(100vw - 28px));
+  max-width: calc(100vw - 28px);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: clamp(16px, 3vw, 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #161b1b;
+  color: #f4f6f5;
+  border: 1px solid #465451;
+  border-radius: 16px;
+  box-shadow: 0 22px 70px #0009;
+  color-scheme: dark;
+}
+
+.panel .flujo.ng-pagina dialog::backdrop {
+  background: #030707cf;
+}
+
+.panel .flujo.ng-pagina dialog > .pila {
+  display: block;
+  min-width: 0;
+}
+
+.panel .flujo.ng-pagina .ng-ventana {
+  display: flex;
+  flex-direction: column;
+  gap: 19px;
+  width: 100%;
+  min-width: 0;
+}
+
+.panel .flujo.ng-pagina .ng-ventana > header {
+  flex-wrap: nowrap;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--fc-borde);
+}
+
+.panel .flujo.ng-pagina .ng-ventana > header h2 {
+  font-size: 21px;
+}
+
+.panel .flujo.ng-pagina .ng-formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+  min-width: 0;
+}
+
+.panel .flujo.ng-pagina .ng-formulario fieldset {
+  min-inline-size: 0;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.panel .flujo.ng-pagina .ng-cuerpo-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.panel .flujo.ng-pagina .ng-formulario input:not([type="checkbox"]),
+.panel .flujo.ng-pagina .ng-formulario select {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  min-height: 46px;
+  margin: 0;
+  background: var(--ng-fondo);
+  border-color: var(--ng-borde-campo);
+  font-size: 16px;
+}
+
+.panel .flujo.ng-pagina .ng-formulario input[hidden] {
+  display: none !important;
+}
+
+.panel .flujo.ng-pagina .ng-formulario input::placeholder {
+  color: #aab8b5;
+}
+
+.panel .flujo.ng-pagina .ng-formulario input:disabled,
+.panel .flujo.ng-pagina .ng-formulario select:disabled {
+  opacity: 0.7;
+}
+
+.panel .flujo.ng-pagina .ng-fechas-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.panel .flujo.ng-pagina .ng-fechas-form input {
+  padding-inline: 10px;
+}
+
+.panel .flujo.ng-pagina .ng-marcas {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
+
+.panel .flujo.ng-pagina .ng-marcas .fc-marca {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: #e1e9e6;
+}
+
+.panel .flujo.ng-pagina .ng-marcas .fc-marca input {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+.panel .flujo.ng-pagina .ng-cuerpo-form > .fc-ayuda {
+  margin-top: -10px;
+  font-size: 13px;
+}
+
+.panel .flujo.ng-pagina .ng-formulario .ng-foto-campo {
+  padding-top: 4px;
+}
+
+.panel .flujo.ng-pagina .ng-foto-campo legend {
+  display: block;
+  max-width: 100%;
+  margin-bottom: 11px;
+  padding: 0;
+  color: var(--fc-texto);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.panel .flujo.ng-pagina .ng-foto-campo legend span {
+  color: var(--fc-secundario);
+  font-weight: 400;
+}
+
+.panel .flujo.ng-pagina .ng-foto-campo .ng-boton {
+  flex: 1 1 150px;
+}
+
+.panel .flujo.ng-pagina .ng-previa {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #3b4946;
+  border-radius: 11px;
+  background: var(--ng-fondo);
+}
+
+.panel .flujo.ng-pagina .ng-previa img {
+  display: block;
+  flex: 0 0 76px;
+  width: 76px;
+  max-width: 100%;
+  height: 92px;
+  object-fit: contain;
+  border-radius: 7px;
+  background: #0b1010;
+}
+
+.panel .flujo.ng-pagina .ng-previa > div {
+  display: grid;
+  justify-items: start;
+  flex: 1 1 150px;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.panel .flujo.ng-pagina .ng-previa .ng-boton {
+  padding-inline: 9px;
+  font-size: 13px;
+}
+
+.panel .flujo.ng-pagina .ng-acciones-dialogo {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 17px;
+  border-top: 1px solid var(--fc-borde);
+}
+
+.panel .flujo.ng-pagina .ng-acciones-dialogo .ng-boton {
+  flex: 1 1 130px;
+}
+
+.panel .flujo.ng-pagina .ng-acciones-dialogo .ng-primario {
+  flex-grow: 1.5;
+}
+
+.panel .flujo.ng-pagina .ng-factura-datos {
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+}
+
+.panel .flujo.ng-pagina .ng-factura-datos span {
+  color: var(--fc-secundario);
+  font-size: 14px;
+}
+
+.panel .flujo.ng-pagina .ng-factura {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  max-height: 65vh;
+  max-height: 65dvh;
+  object-fit: contain;
+  background: var(--ng-fondo);
+  border: 1px solid var(--fc-borde);
+  border-radius: 10px;
+}
+
+.panel .flujo.ng-pagina #aviso {
+  width: max-content;
+  max-width: min(92vw, 480px);
+  margin: 0;
+  background: #173b27;
+  color: #d8ffe3;
+  border: 1px solid #397c50;
+  box-shadow: 0 8px 30px #0005;
+  text-align: center;
+}
+
+.panel .flujo.ng-pagina #aviso.mal {
+  background: #492326;
+  border-color: #994b50;
+  color: #ffd2d2;
+}
+
+@container flujo (max-width: 960px) {
+  .panel .flujo.ng-pagina .ng-tabla th,
+  .panel .flujo.ng-pagina .ng-tabla td {
+    padding-inline: 9px;
+  }
+
+  .panel .flujo.ng-pagina .ng-indicador .fc-medio-titulo {
+    gap: 9px;
+  }
+
+  .panel .flujo.ng-pagina .ng-indicador .fc-medio-titulo h2 {
+    font-size: 16px;
+  }
+
+  .panel .flujo.ng-pagina .ng-indicador .fc-icono {
+    flex-basis: 37px;
+    width: 37px;
+    height: 37px;
+  }
+}
+
+@container flujo (max-width: 860px) {
+  .panel .flujo.ng-pagina .ng-tabla,
+  .panel .flujo.ng-pagina .ng-tabla tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .panel .flujo.ng-pagina .ng-tabla thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .panel .flujo.ng-pagina .ng-tabla tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 0 var(--ng-espacio) var(--ng-espacio);
+  }
+
+  .panel .flujo.ng-pagina .ng-tabla tbody tr,
+  .panel .flujo.ng-pagina .ng-tabla tbody tr:hover {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 20px;
+    min-width: 0;
+    padding: 16px;
+    background: #111716;
+    border: 1px solid #35413f;
+    border-radius: 12px;
+  }
+
+  .panel .flujo.ng-pagina .ng-tabla tbody tr td,
+  .panel .flujo.ng-pagina .ng-tabla tbody tr td:first-child,
+  .panel .flujo.ng-pagina .ng-tabla tbody tr td:last-child {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+    font-size: 14px;
+  }
+
+  .panel .flujo.ng-pagina .ng-tabla td::before {
+    display: block;
+    margin-bottom: 6px;
+    content: attr(data-label);
+    color: var(--fc-secundario);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+
+  .panel .flujo.ng-pagina .ng-tabla tbody tr td:first-child,
+  .panel .flujo.ng-pagina .ng-tabla tbody tr td:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .panel .flujo.ng-pagina .ng-tabla tbody tr td:first-child {
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--fc-borde);
+  }
+
+  .panel .flujo.ng-pagina .ng-tabla tbody tr td:last-child {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--fc-borde);
+  }
+
+  .panel .flujo.ng-pagina .ng-tabla td:last-child::before {
+    margin-bottom: 0;
+  }
+
+  .panel .flujo.ng-pagina .ng-cajeros .ng-persona {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 5px 12px;
+  }
+
+  .panel .flujo.ng-pagina .ng-cierres .ng-turno {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 15px;
+  }
+
+  .panel .flujo.ng-pagina .ng-cierres .ng-turno > strong,
+  .panel .flujo.ng-pagina .ng-cierres .ng-turno > div:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .panel .flujo.ng-pagina .ng-cierres .ng-turno > div {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .panel .flujo.ng-pagina .ng-cierres .ng-turno > div:last-child {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+  }
+
+  .panel .flujo.ng-pagina .ng-cierres .fc-comparacion > div {
+    flex-direction: row;
+    align-items: baseline;
+  }
+
+  .panel .flujo.ng-pagina .ng-cierres .fc-comparacion .fc-comparacion-resultado {
+    align-items: center;
+  }
+
+  .panel .flujo.ng-pagina .ng-cierres .ng-oro {
+    font-size: 18px;
+  }
+}
+
+@container flujo (max-width: 720px) {
+  .panel .flujo.ng-pagina .ng-resumen {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .panel .flujo.ng-pagina .ng-tres {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .panel .flujo.ng-pagina .ng-indicador {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+
+  .panel .flujo.ng-pagina .ng-indicador .fc-cantidad {
+    margin-top: 0;
+    font-size: clamp(21px, 4.2cqi, 26px);
+  }
+
+  .panel .flujo.ng-pagina .ng-indicador .fc-icono {
+    flex-basis: 41px;
+    width: 41px;
+    height: 41px;
+  }
+
+  .panel .flujo.ng-pagina .ng-barra {
+    align-items: stretch;
+  }
+
+  .panel .flujo.ng-pagina .ng-barra .ng-navegacion {
+    flex: 1 1 280px;
+  }
+
+  .panel .flujo.ng-pagina .ng-periodos {
+    flex: 1 1 265px;
+  }
+}
+
+@container flujo (max-width: 580px) {
+  .panel .flujo.ng-pagina .ng-barra {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .panel .flujo.ng-pagina .ng-barra .ng-navegacion,
+  .panel .flujo.ng-pagina .ng-barra .ng-periodos {
+    flex: none;
+    width: 100%;
+  }
+
+  .panel .flujo.ng-pagina .ng-periodos .ng-boton {
+    min-width: 0;
+    padding-inline: 7px;
+  }
+
+  .panel .flujo.ng-pagina .ng-categorias {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 17px;
+  }
+
+  .panel .flujo.ng-pagina .ng-tabla tbody tr {
+    gap: 14px;
+    padding: 14px;
+  }
+
+  .panel .flujo.ng-pagina .ng-cierres tbody tr td:nth-child(2),
+  .panel .flujo.ng-pagina .ng-cierres tbody tr td:nth-child(3) {
+    grid-column: 1 / -1;
+  }
+
+  .panel .flujo.ng-pagina .ng-cierres tbody tr td:nth-child(3) {
+    padding-top: 14px;
+    border-top: 1px solid var(--fc-borde);
+  }
+
+  .panel .flujo.ng-pagina .ng-cierres td:nth-child(2)::before,
+  .panel .flujo.ng-pagina .ng-cierres td:nth-child(3)::before {
+    margin-bottom: 11px;
+    color: var(--fc-texto);
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .panel .flujo.ng-pagina .ng-cierres .fc-comparacion > div > span:first-child {
+    font-size: 13px;
+  }
+
+  .panel .flujo.ng-pagina .ng-cierres .fc-comparacion strong {
+    font-size: 14px;
+  }
+
+  .panel .flujo.ng-pagina .ng-gasto {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .panel .flujo.ng-pagina .ng-gasto-valor {
+    justify-items: start;
+    text-align: left;
+  }
+
+  .panel .flujo.ng-pagina .ng-gasto-valor strong {
+    font-size: 21px;
+  }
+
+  .panel .flujo.ng-pagina .ng-gasto .ng-acciones {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .panel .flujo.ng-pagina .ng-gasto .ng-acciones .ng-boton {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+
+  .panel .flujo.ng-pagina .ng-gasto .ng-acciones .ng-boton:first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .panel .flujo.ng-pagina .ng-acciones-dialogo {
+    gap: 9px;
+  }
+
+  .panel .flujo.ng-pagina .ng-detalles {
+    gap: 6px 9px;
+  }
+
+  .panel .flujo.ng-pagina .ng-detalles > :not(:first-child) {
+    padding-left: 9px;
+  }
+}
+
+@container flujo (max-width: 420px) {
+  .panel .flujo.ng-pagina .ng-seccion.fc-panel {
+    padding: 0;
+  }
+
+  .panel .flujo.ng-pagina .ng-seccion .fc-seccion-titulo {
+    padding: 17px 14px;
+    gap: 9px;
+  }
+
+  .panel .flujo.ng-pagina .ng-seccion .fc-seccion-titulo h2 {
+    font-size: 17px;
+  }
+
+  .panel .flujo.ng-pagina .ng-indicador {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 13px;
+  }
+
+  .panel .flujo.ng-pagina .ng-indicador .fc-cantidad {
+    font-size: clamp(22px, 7.7cqi, 27px);
+  }
+
+  .panel .flujo.ng-pagina .ng-principal .fc-cantidad,
+  .panel .flujo.ng-pagina .ng-principal .fc-total-ventas {
+    font-size: clamp(24px, 8.4cqi, 30px);
+  }
+
+  .panel .flujo.ng-pagina .ng-principal .fc-desglose dd {
+    font-size: 13px;
+  }
+
+  .panel .flujo.ng-pagina .ng-navegacion {
+    gap: 7px;
+  }
+
+  .panel .flujo.ng-pagina .ng-navegacion strong {
+    font-size: 14px;
+  }
+
+  .panel .flujo.ng-pagina .ng-cajeros tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel .flujo.ng-pagina .ng-cajeros tbody tr td:not(:first-child):not(:last-child) {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .panel .flujo.ng-pagina .ng-cajeros td:not(:first-child)::before {
+    margin-bottom: 0;
+  }
+
+  .panel .flujo.ng-pagina .ng-cierres .ng-turno {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel .flujo.ng-pagina .ng-cierres .ng-turno > div {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+
+  .panel .flujo.ng-pagina .ng-cierres .ng-turno > div:last-child {
+    justify-content: space-between;
+  }
+
+  .panel .flujo.ng-pagina .ng-abiertas,
+  .panel .flujo.ng-pagina .ng-tabla tbody {
+    padding-inline: 10px;
+    padding-bottom: 10px;
+  }
+
+  .panel .flujo.ng-pagina .ng-caja-abierta {
+    padding: 14px;
+  }
+
+  .panel .flujo.ng-pagina .ng-error .ng-boton {
+    width: 100%;
+  }
+
+  .panel .flujo.ng-pagina .ng-nota {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 520px) {
+  .panel .flujo.ng-pagina .ng-fechas-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel .flujo.ng-pagina .ng-formulario .ng-marcas {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .panel .flujo.ng-pagina .ng-ventana {
+    gap: 16px;
+  }
+
+  .panel .flujo.ng-pagina .ng-ventana > header h2 {
+    font-size: 19px;
+  }
+
+  .panel .flujo.ng-pagina .ng-acciones-dialogo .ng-boton {
+    flex: 1 1 120px;
+    padding-inline: 10px;
+  }
+
+  .panel .flujo.ng-pagina .ng-foto-campo .ng-acciones {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel .flujo.ng-pagina *,
+  .panel .flujo.ng-pagina *::before,
+  .panel .flujo.ng-pagina *::after,
+  .panel .flujo.ng-pagina dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
