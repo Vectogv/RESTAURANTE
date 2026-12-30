@@ -2210,3 +2210,9 @@
 @media (max-width: 1023px) {
   .panel:has(.fc-raiz .fc-indicadores) .p-conexion { display: none; }
 }
+.panel .fc-raiz :where(input, select, textarea):focus-visible {
+  border-color: var(--fc-oro);
+  outline: 1px solid var(--fc-oro);
+  outline-offset: -1px;
+}
+.fc-raiz .fc-cobro .pv-raiz .pv-medios { grid-template-columns: .95fr 1.2fr .85fr; }

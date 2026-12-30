@@ -2142,3 +2142,15 @@
   .panel .p-contenido:not(.p-compacto):has(.pv-raiz .pv-encabezado) > .p-superior { display: none; }
   .panel .p-contenido:not(.p-compacto) > main.pv-raiz { padding-top: .9rem; }
 }
+/* Al escribir, un solo borde pegado al campo: el doble se salía del recuadro. */
+.panel .pv-raiz :where(.pv-cobro, .pv-linea, .pv-menu) :where(input, select):focus-visible {
+  border-color: var(--pv-oro);
+  outline: 1px solid var(--pv-oro);
+  outline-offset: -1px;
+}
+.pv-raiz .pv-transferencia { gap: .45rem; }
+.pv-raiz .pv-transferencia input { font-size: 1rem; font-weight: 600; }
+.pv-raiz .pv-transferencia input::placeholder { font-weight: 450; }
+/* Tres medios: efectivo, transferencia y mixto. */
+.pv-raiz .pv-cobro .pv-medios { grid-template-columns: .95fr 1.2fr .85fr; }
+.pv-raiz .pv-reparto > :last-child { grid-column: auto; }

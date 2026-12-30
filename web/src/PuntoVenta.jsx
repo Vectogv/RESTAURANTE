@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Armchair, ArrowLeft, ArrowRightLeft, Banknote, Beef, CakeSlice,
   CalendarDays, Check, CheckCheck, ChefHat, CirclePlus, ClipboardList, Clock3,
-  Coins, Coffee, CookingPot, CreditCard, Ellipsis, Fish, Flame,
+  Coins, Coffee, CookingPot, Ellipsis, Fish, Flame,
   IceCreamCone, Landmark, LayoutGrid, Leaf, List, Maximize2,
   Minimize2, Minus, Pizza, Plus, Printer, ReceiptText, Salad,
   Search, Shuffle, Soup, Star, Store, Trash2, UserRound,
@@ -18,7 +18,6 @@ import './puntoventa.css';
 const MEDIOS = [
   { nombre: 'Efectivo', Icono: Banknote },
   { nombre: 'Transferencia', Icono: Landmark },
-  { nombre: 'Tarjeta', Icono: CreditCard },
   { nombre: 'Mixto', Icono: Shuffle },
 ];
 
@@ -723,7 +722,7 @@ export function Cobro({
   const [recibido, setRecibido] = useState('');
   const [referencia, setReferencia] = useState('');
   const [reparto, setReparto] = useState({
-    Efectivo: '', Transferencia: '', Tarjeta: '',
+    Efectivo: '', Transferencia: '',
   });
   const [confirmacion, setConfirmacion] = useState(null);
   const [advertencia, setAdvertencia] = useState('');
@@ -733,7 +732,7 @@ export function Cobro({
   const propina = Math.round(subtotal * porcentaje / 100);
   const total = subtotal + propina;
   const mixto = metodo === 'Mixto';
-  const importes = MEDIOS.slice(0, 3).map(({ nombre }) => ({
+  const importes = MEDIOS.slice(0, 2).map(({ nombre }) => ({
     metodo: nombre,
     monto: mixto ? numero(reparto[nombre]) : metodo === nombre ? total : 0,
   }));
@@ -766,7 +765,7 @@ export function Cobro({
   else if (mesa.cuenta == null || consumo <= 0) motivo = 'No hay una cuenta con saldo para cobrar.';
   else if (errorConsulta) motivo = 'Actualiza la cuenta antes de cobrar.';
   else if (mixto && diferencia !== 0) motivo = 'Ajusta los importes hasta completar el total.';
-  else if (mixto && pagos.length < 2) motivo = 'Elige al menos dos medios para el pago mixto.';
+  else if (mixto && pagos.length < 2) motivo = 'Escribe un valor en efectivo y otro en transferencia.';
   else if (efectivo > 0 && (!recibido || cambio < 0)) motivo = 'Ingresa el efectivo recibido suficiente.';
   else if (transferencia > 0 && !referencia.trim()) motivo = 'Ingresa la referencia de la transferencia.';
 
@@ -902,9 +901,9 @@ export function Cobro({
 
       {mixto && (
         <div className="pv-mixto">
-          <p className="pv-secundario">Reparte el total entre dos o tres medios.</p>
+          <p className="pv-secundario">Reparte el total entre efectivo y transferencia.</p>
           <div className="pv-reparto">
-            {MEDIOS.slice(0, 3).map(({ nombre }) => (
+            {MEDIOS.slice(0, 2).map(({ nombre }) => (
               <CampoDinero
                 key={nombre}
                 etiqueta={nombre}
@@ -923,7 +922,7 @@ export function Cobro({
               : diferencia < 0
                 ? `Sobran ${pesos(-diferencia)}`
                 : pagos.length < 2
-                  ? 'Usa al menos dos medios.'
+                  ? 'Escribe un valor en cada uno.'
                   : 'El reparto coincide con el total.'}
           </p>
         </div>
@@ -975,11 +974,11 @@ export function Cobro({
               maxLength={40}
               value={referencia}
               disabled={ocupado}
-              placeholder="Referencia obligatoria"
+              placeholder="Ej.: M1234567"
               onChange={e => setReferencia(e.target.value)}
             />
           </label>
-          <p className="pv-secundario">Verifica en el banco que el dinero haya llegado.</p>
+          <p className="pv-secundario">Copia el número del comprobante y verifica en el banco que el dinero haya llegado.</p>
         </div>
       )}
 
@@ -996,7 +995,7 @@ export function Cobro({
         aria-describedby={motivo ? 'pv-motivo-cobro' : undefined}
         onClick={prepararCobro}
       >
-        <CreditCard size={22} aria-hidden="true" />
+        <Banknote size={22} aria-hidden="true" />
         Cobrar y cerrar orden
       </button>
 

@@ -189,7 +189,7 @@ function Resumen({ total: t }) {
       icono: CreditCard,
       color: 'violeta'
     }
-  ];
+  ].filter(m => m.nombre !== 'Tarjetas' || m.valor > 0);  // ya no se cobra con tarjeta: solo sale si hay cobros viejos
 
   return (
     <section className="fc-resumen" aria-label="Resumen del periodo">
@@ -305,6 +305,7 @@ function Resumen({ total: t }) {
 
 function Cajeros({ cajeros, diferencia }) {
   const hayPropinas = cajeros.some(c => c.propinas > 0);
+  const hayTarjetas = cajeros.some(c => c.tarjetas > 0);
   return (
     <Seccion
       icono={Users}
@@ -322,7 +323,7 @@ function Cajeros({ cajeros, diferencia }) {
                 <th scope="col">Cajero</th>
                 <th scope="col">Efectivo</th>
                 <th scope="col">Transferencias</th>
-                <th scope="col">Tarjetas</th>
+                {hayTarjetas && <th scope="col">Tarjetas</th>}
                 {hayPropinas && <th scope="col">Propinas</th>}
                 <th scope="col">Ventas</th>
                 <th scope="col">Diferencia al cerrar</th>
@@ -341,7 +342,7 @@ function Cajeros({ cajeros, diferencia }) {
                   </td>
                   <td data-label="Efectivo">{dinero(c.efectivo)}</td>
                   <td data-label="Transferencias">{dinero(c.transferencias)}</td>
-                  <td data-label="Tarjetas">{dinero(c.tarjetas)}</td>
+                  {hayTarjetas && <td data-label="Tarjetas">{dinero(c.tarjetas)}</td>}
                   {hayPropinas && <td data-label="Propinas">{dinero(c.propinas)}</td>}
                   <td data-label="Ventas">
                     <strong className="ng-oro">{dinero(c.ventas)}</strong>
