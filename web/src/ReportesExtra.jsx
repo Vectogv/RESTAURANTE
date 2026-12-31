@@ -19,7 +19,7 @@ import {
   Utensils,
   X,
 } from 'lucide-react';
-import { api, useConsulta, useAviso, pesos } from './comun.jsx';
+import { conCocina, api, useConsulta, useAviso, pesos } from './comun.jsx';
 import './reportes.css';
 
 const CONSEJOS = {
@@ -882,7 +882,7 @@ export default function ReportesExtra({ desde, hasta }) {
   return (
     <div className="rp-reportes">
       <Platos key={`platos-${consulta}`} consulta={consulta} />
-      <Cocina key={`cocina-${consulta}`} consulta={consulta} />
+      {conCocina() && <Cocina key={`cocina-${consulta}`} consulta={consulta} />}
     </div>
   );
 }

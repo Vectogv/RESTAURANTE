@@ -9,7 +9,7 @@ import {
   Utensils, Wine, X,
 } from 'lucide-react';
 import {
-  api, CAMPO_PESOS, cuando, Dialogo, ESTADO, pesos, useAviso, useConsulta,
+  api, CAMPO_PESOS, claseEstado, conCocina, cuando, Dialogo, nombreEstado, pesos, useAviso, useConsulta,
 } from './comun.jsx';
 import ControlMesas from './ControlMesas.jsx';
 import CancelarPedido from './CancelarPedido.jsx';
@@ -96,7 +96,11 @@ function maximo(plato) {
 }
 
 function activo(pedido) {
-  return pedido.estado !== 'entregado' && pedido.estado !== 'anulado';
+  return pedido.estado !== 'anulado' && (!conCocina() || pedido.estado !== 'entregado');
+}
+
+function sinEntregar(pedidos) {
+  return conCocina() && pedidos.some(activo);
 }
 
 function horaPedido(fecha) {
@@ -389,11 +393,11 @@ function Catalogo({ platos, cargando, error, borrador, agregar, ocupado, reinten
   );
 }
 
-function EstadoPedido({ estado }) {
+function EstadoPedido({ pedido }) {
   return (
-    <span className={`pv-estado pv-estado-${estado}`}>
-      <ChefHat size={15} aria-hidden="true" />
-      {ESTADO[estado] || estado}
+    <span className={`pv-estado pv-estado-${claseEstado(pedido)}`}>
+      {conCocina() && <ChefHat size={15} aria-hidden="true" />}
+      {nombreEstado(pedido)}
     </span>
   );
 }
@@ -407,7 +411,7 @@ function PedidoEnviado({ pedido, alCancelar }) {
           {horaPedido(pedido.creado)}
           {pedido.mesero && ` · ${pedido.mesero}`}
         </span>
-        <EstadoPedido estado={pedido.estado} />
+        <EstadoPedido pedido={pedido} />
       </div>
       {pedido.items.map((item, indice) => (
         <div className="pv-enviado" key={`${item.plato_id}-${indice}`}>
@@ -430,8 +434,9 @@ function PedidoEnviado({ pedido, alCancelar }) {
 
 /** Lo entregado se guarda en una línea: ya no hay nada que hacer con ello hasta cobrar. */
 function PedidosEnviados({ pedidos, alCancelar }) {
-  if (!pedidos.length) return <p className="pv-ayuda">Todavía no hay pedidos enviados.</p>;
-  const entregados = pedidos.filter(p => p.estado === 'entregado');
+  if (!pedidos.length) return <p className="pv-ayuda">Todavía no hay órdenes creadas.</p>;
+  const entregado = p => conCocina() && p.estado === 'entregado';
+  const entregados = pedidos.filter(entregado);
   const items = entregados.flatMap(p => p.items);
   const platos = items.reduce((suma, i) => suma + i.cantidad, 0);
   const total = items.reduce((suma, i) => suma + i.precio * i.cantidad, 0);
@@ -439,7 +444,7 @@ function PedidosEnviados({ pedidos, alCancelar }) {
 
   return (
     <>
-      {pedidos.filter(p => p.estado !== 'entregado').map(mostrar)}
+      {pedidos.filter(p => !entregado(p)).map(mostrar)}
       {entregados.length > 0 && (
         <details className="pv-entregados">
           <summary>
@@ -459,13 +464,13 @@ function OrdenesActivas({ ordenes, abrir, alCancelar }) {
     <section className="pv-panel pv-activas">
       <div className="pv-fila">
         <h2>Órdenes activas</h2>
-        <span className="pv-secundario">{ordenes.length} pendientes</span>
+        <span className="pv-secundario">{ordenes.length} {conCocina() ? 'pendientes' : 'por cobrar'}</span>
       </div>
 
       {!ordenes.length && (
         <div className="pv-vacio">
           <Check size={34} aria-hidden="true" />
-          <p>No hay órdenes pendientes de entrega.</p>
+          <p>{conCocina() ? 'No hay órdenes pendientes de entrega.' : 'No hay órdenes por cobrar.'}</p>
         </div>
       )}
 
@@ -474,7 +479,7 @@ function OrdenesActivas({ ordenes, abrir, alCancelar }) {
           <article className="pv-activa" key={pedido.id}>
             <div className="pv-fila">
               <h3>{mesa.nombre}</h3>
-              <EstadoPedido estado={pedido.estado} />
+              <EstadoPedido pedido={pedido} />
             </div>
             <p className="pv-secundario">
               <Clock3 size={16} aria-hidden="true" />
@@ -610,7 +615,7 @@ function SelectorMesa({ mesa, mesas, meseros, elegir, asignar, mover, ocupado, b
                 </select>
               </label>
               <p className="pv-secundario">
-                Se trasladará la cuenta enviada. Los borradores se conservan en sus mesas.
+                Se trasladará la cuenta creada. Los borradores se conservan en sus mesas.
               </p>
               <button
                 type="button"
@@ -749,7 +754,7 @@ export function Cobro({
   const transferencia = importes[1].monto;
   const diferencia = total - importes.reduce((s, p) => s + p.monto, 0);
   const cambio = numero(recibido) - efectivo;
-  const porEntregar = mesa.pedidos.some(activo);
+  const porEntregar = sinEntregar(mesa.pedidos);
 
   useEffect(() => {
     if (anterior.current !== mesa.total) {
@@ -812,7 +817,7 @@ export function Cobro({
         setAdvertencia('La cuenta cambió. Revisa el nuevo total y confirma de nuevo.');
         throw new Error('La cuenta cambió. No se realizó el cobro.');
       }
-      if (!c.porEntregar && actual.pedidos.some(activo)) {
+      if (!c.porEntregar && sinEntregar(actual.pedidos)) {
         setConfirmacion(null);
         throw new Error('Hay pedidos pendientes de entrega. Revisa la cuenta y confirma otra vez.');
       }
@@ -1183,7 +1188,7 @@ function EspacioOrden({
         });
         actualizarBorrador(mesa.id, null);
         setUltimoEnviado(resultado.pedido);
-        avisar(`Pedido de ${mesa.nombre} enviado a cocina.`);
+        avisar(`Orden de ${mesa.nombre} creada. Ya la puedes cobrar.`);
       } finally {
         await recargarCarta();
       }
@@ -1252,9 +1257,9 @@ function EspacioOrden({
 
         <div className="pv-bloque-orden">
           <div className="pv-fila">
-            <h2>Pedidos enviados</h2>
+            <h2>Órdenes creadas</h2>
             <span className="pv-secundario">
-              {pedidos.length} {pedidos.length === 1 ? 'pedido' : 'pedidos'}
+              {pedidos.length} {pedidos.length === 1 ? 'orden' : 'órdenes'}
             </span>
           </div>
           <PedidosEnviados pedidos={pedidos} alCancelar={alCancelar} />
@@ -1262,7 +1267,7 @@ function EspacioOrden({
 
         <div className="pv-bloque-orden">
           <div className="pv-fila">
-            <h2>Por enviar</h2>
+            <h2>Orden nueva</h2>
             {pendiente && <span className="pv-insignia">{unidades}</span>}
           </div>
           {pendiente ? (
@@ -1288,8 +1293,8 @@ function EspacioOrden({
             onClick={enviar}
             disabled={ocupado || !pendiente || invalido || !carta || Boolean(errorCarta)}
           >
-            <ChefHat size={21} aria-hidden="true" />
-            Enviar a cocina
+            <ClipboardList size={21} aria-hidden="true" />
+            Crear orden
           </button>
           {ticket != null ? (
             <a

@@ -27,7 +27,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { api, CAMPO_PESOS, cuando, pesos, useAviso, useConsulta } from './comun.jsx';
+import { conCocina, api, CAMPO_PESOS, cuando, pesos, useAviso, useConsulta } from './comun.jsx';
 import { Cobro, duracion, useMinutos } from './PuntoVenta.jsx';
 import { usePaginas } from './Paginas.jsx';
 import { reducirFactura } from './Gastos.jsx';
@@ -312,12 +312,12 @@ function TarjetaMesa({ mesa, seleccionada, elegir, ocupado }) {
         <Clock3 size={15} aria-hidden="true" />
         Abierta {cuando(mesa.abierta)}
       </span>
-      <span className={`fc-entrega ${faltan ? 'fc-pendiente' : 'fc-entregado'}`}>
+      {conCocina() && <span className={`fc-entrega ${faltan ? 'fc-pendiente' : 'fc-entregado'}`}>
         <Icono size={15} aria-hidden="true" />
         {faltan
           ? `${faltan} ${faltan === 1 ? 'pedido sin entregar' : 'pedidos sin entregar'}`
           : 'Todo entregado'}
-      </span>
+      </span>}
     </button>
   );
 }

@@ -10,7 +10,7 @@ import {
   Trash2,
   Utensils,
 } from 'lucide-react';
-import { ESTADO, pesos } from './comun.jsx';
+import { claseEstado, nombreEstado, pesos } from './comun.jsx';
 
 export function Interruptor({ activo, etiqueta, alCambiar }) {
   return (
@@ -96,7 +96,7 @@ function FilaPlato({ plato, alternar, editar, quitar }) {
 }
 
 function FilaPedido({ pedido }) {
-  const { id, mesa, total, estado } = pedido;
+  const { id, mesa, total } = pedido;
 
   return (
     <a className="p-pedido-fila" href={`/pedidos#p${id}`}>
@@ -104,7 +104,7 @@ function FilaPedido({ pedido }) {
       <span className="p-pedido-mesa">{mesa}</span>
       <span className="p-pedido-total num">{pesos(total)}</span>
       <span className="p-pedido-estado">
-        <span className={'estado ' + estado}>{ESTADO[estado]}</span>
+        <span className={'estado ' + claseEstado(pedido)}>{nombreEstado(pedido)}</span>
       </span>
       <ChevronRight size={18} strokeWidth={2} aria-hidden="true" />
     </a>

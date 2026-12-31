@@ -554,7 +554,7 @@ function Detalle({
   );
 }
 
-function Cuenta({ pedidos, total, agregar, actualizando, negocio, mesa }) {
+function Cuenta({ cocina, pedidos, total, agregar, actualizando, negocio, mesa }) {
   const hayPedidos = pedidos.some(pedido => pedido.estado !== 'anulado');
 
   return (
@@ -585,7 +585,7 @@ function Cuenta({ pedidos, total, agregar, actualizando, negocio, mesa }) {
           <div className="c-fila">
             <h2>Pedido #{pedido.id}</h2>
             <span className="c-estado" data-estado={pedido.estado}>
-              {ESTADO[pedido.estado] || pedido.estado}
+              {!cocina && pedido.estado !== 'anulado' ? 'Recibido' : ESTADO[pedido.estado] || pedido.estado}
             </span>
           </div>
 
@@ -781,6 +781,13 @@ function Revision({
 function Mesa({ token, volver }) {
   const url = `/api/mesa/${encodeURIComponent(token)}`;
   const [alDia, recargar, errorConsulta] = useConsulta(url, true);
+  useEffect(() => {  // le avisa al mesero y a la caja que en esta mesa abrieron la carta; no dice qué miran
+    if (volver) return;
+    const abierta = () => { if (!document.hidden) api(url + '/abierta', {}).catch(() => {}); };
+    abierta();
+    document.addEventListener('visibilitychange', abierta); window.addEventListener('online', abierta);
+    return () => { document.removeEventListener('visibilitychange', abierta); window.removeEventListener('online', abierta); };
+  }, [url, volver]);
   const claveCarta = `carta:copia:${token}`;
   const claveCarrito = `carta:carrito:${token}`;
   const [copia] = useState(() => leer(enCelular, claveCarta, 72));
@@ -1386,6 +1393,7 @@ function Mesa({ token, volver }) {
         <Cuenta
           negocio={datos.negocio}
           mesa={datos.mesa}
+          cocina={datos?.cocina}
           pedidos={pedidosCuenta}
           total={totalCuenta}
           actualizando={Boolean(pendiente)}

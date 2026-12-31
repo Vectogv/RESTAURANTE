@@ -111,7 +111,8 @@ COLUMNAS = [("platos", "chef", "INTEGER NOT NULL DEFAULT 0"), ("platos", "alerge
             ("turnos", "descuadre_visto", "TEXT"),  # el dueño ya se enteró de que faltó o sobró
             ("turnos", "resuelto_falta", "INTEGER"), ("turnos", "resuelto_banco", "INTEGER"),  # cuánto quedó resuelto: lo nuevo se suma aparte
             ("pedidos", "anulado_por", "TEXT"), ("pedidos", "anulado_motivo", "TEXT"), ("pedidos", "anulado_en", "TEXT"),
-            ("pedidos", "empezado", "TEXT"), ("pedidos", "listo_en", "TEXT"), ("pedidos", "entregado_en", "TEXT")]
+            ("pedidos", "empezado", "TEXT"), ("pedidos", "listo_en", "TEXT"), ("pedidos", "entregado_en", "TEXT"),
+            ("pedidos", "avisar", "INTEGER NOT NULL DEFAULT 0"), ("pedidos", "visto", "TEXT")]  # no lo creó la caja: hay que avisarle; cuándo lo vio
 
 ORDEN = "orden IS NULL, orden, id"  # los platos nuevos van al final de su categoría
 
@@ -201,6 +202,16 @@ ESPERA_SEG, ESPERAS_MAX, HILOS = 25, 90, 120
 cambio, cambios, esperando = threading.Condition(), 0, 0
 
 
+MIRANDO_SEG = 150
+mirando = {}  # mesa -> último momento en que un cliente tuvo la carta abierta; no hace falta guardarlo en la base
+
+
+def con_carta_abierta():
+    """Mesas donde alguien está viendo la carta. El celular se reporta cada 30 s mientras la tenga a la vista."""
+    limite = time.monotonic() - MIRANDO_SEG
+    return {m for m, visto in list(mirando.items()) if visto > limite}
+
+
 def avisar_cambio():
     global cambios
     with cambio:
@@ -213,7 +224,9 @@ def api_cambio():
     """Responde cuando la versión deja de ser `v`. No trae datos, solo avisa; si hay demasiados esperando, responde ya."""
     global esperando
     v = request.args.get("v", "")
-    actual = lambda: f"{ARRANQUE}-{cambios}"
+    # El personal también se entera de quién abrió o dejó la carta; a los demás clientes no les importa.
+    personal = session.get("rol") in ("caja", "cajero", "mesero")
+    actual = lambda: f"{ARRANQUE}-{cambios}" + ("-" + ".".join(map(str, sorted(con_carta_abierta()))) if personal else "")
     with cambio:
         lleno = esperando >= ESPERAS_MAX
         if v == actual() and not lleno and request.args.get("ya") != "1":
@@ -239,6 +252,18 @@ def cfg(clave, defecto=""):
 def guardar_cfg(c, clave, valor):
     c.execute("INSERT INTO config VALUES(?,?) ON CONFLICT(clave) DO UPDATE SET valor=excluded.valor",
               (clave, valor))
+
+
+def con_cocina():
+    """Si la cocina usa su pantalla y marca los pedidos. Apagada (lo normal), todo avanza solo."""
+    return cfg("pantalla_cocina", "0") == "1"
+
+
+def entregar_cobrados(c, cuenta=None):
+    """Sin pantalla de cocina nadie marca los pedidos: al cobrar la cuenta quedan entregados."""
+    c.execute("UPDATE pedidos SET estado='entregado', entregado_en=(SELECT cerrada FROM cuentas WHERE id=pedidos.cuenta_id) "
+              "WHERE estado IN ('nuevo','preparando','listo') AND cuenta_id IN (SELECT id FROM cuentas WHERE cerrada IS NOT NULL"
+              + (" AND id=?)" if cuenta else ")"), (cuenta,) if cuenta else ())
 
 
 def ip_local():
@@ -300,6 +325,9 @@ def iniciar():
     # Lo vendido antes de saber el costo toma el costo actual y ya no cambia más 
     c.execute("UPDATE items SET costo=(SELECT costo FROM platos WHERE id=items.plato_id) WHERE costo IS NULL "
               "AND EXISTS(SELECT 1 FROM platos WHERE id=items.plato_id AND costo IS NOT NULL)")
+    fila = c.execute("SELECT valor FROM config WHERE clave='pantalla_cocina'").fetchone()
+    if not fila or fila[0] != "1":
+        entregar_cobrados(c)
     pines = None
     if not c.execute("SELECT 1 FROM config WHERE clave='secreto'").fetchone():
         pines = {"cocina": f"{secrets.randbelow(10**6):06d}"}
@@ -428,7 +456,7 @@ def requiere(*roles):
 def pedidos_con_items(where, args=()):
     filas = db().execute(
         "SELECT p.id, p.estado, p.creado, p.cuenta_id, m.nombre AS mesa, w.nombre AS mesero, "
-        "p.anulado_por, p.anulado_motivo, p.anulado_en, p.empezado FROM pedidos p "
+        "p.anulado_por, p.anulado_motivo, p.anulado_en, p.empezado, c.cerrada IS NOT NULL AS pagado FROM pedidos p "
         "JOIN cuentas c ON c.id=p.cuenta_id JOIN mesas m ON m.id=c.mesa_id LEFT JOIN meseros w ON w.id=p.mesero_id "
         f"WHERE {where} ORDER BY p.id", args).fetchall()
     out = {p["id"]: {**dict(p), "items": [], "total": 0} for p in filas}
@@ -458,10 +486,10 @@ fallos = {}  # (ip, cuenta) -> [intentos, bloqueado_hasta]
 @app.get("/api/sesion")
 def api_sesion():
     rol, m = session.get("rol"), persona_actual()
-    if rol in ("mesero", "cajero") and not m:
+    if rol in ("mesero", "cajero") and not m or rol == "cocina" and not con_cocina():
         session.clear()
         rol = None
-    return jsonify(rol=rol, persona=m["nombre"] if m else None, negocio=cfg("nombre"), correo=cfg("correo") if rol == "caja" else None)
+    return jsonify(rol=rol, persona=m["nombre"] if m else None, negocio=cfg("nombre"), correo=cfg("correo") if rol == "caja" else None, cocina=con_cocina())
 
 
 @app.post("/api/entrar")
@@ -489,6 +517,8 @@ def api_entrar():
     if time.time() < f[1]:
         raise Error("Demasiados intentos. Espera un minuto.", 429)
     quien = valido()
+    if quien and quien[0] == "cocina" and not con_cocina():
+        raise Error("La pantalla de cocina está apagada. El dueño la enciende en Configuración.", 403)
     if quien:
         fallos.pop(quien_intenta, None)
         session.clear()
@@ -518,12 +548,26 @@ def mesa_por_token(token):
 @app.get("/api/mesa/<token>")
 def api_mesa(token):
     m = mesa_por_token(token)
+    if not session.get("rol") and m["id"] in con_carta_abierta():
+        mirando[m["id"]] = time.monotonic()  # sigue ahí
     platos = [dict(p) for p in db().execute(
         "SELECT id,categoria,nombre,descripcion,precio,foto,stock,chef,especial,alergenos,(disponible AND COALESCE(stock,1)>0) AS disponible "
         f"FROM platos WHERE activo=1 AND oculto=0 ORDER BY {ORDEN}")]
     c = db().execute("SELECT id FROM cuentas WHERE mesa_id=? AND cerrada IS NULL", (m["id"],)).fetchone()
-    return jsonify(negocio=cfg("nombre"), mesa=m["nombre"], platos=platos, pedidos=pedidos_con_items("p.cuenta_id=?", (c["id"],)) if c else [],
+    return jsonify(negocio=cfg("nombre"), cocina=con_cocina(), mesa=m["nombre"], platos=platos, pedidos=pedidos_con_items("p.cuenta_id=?", (c["id"],)) if c else [],
                    total=total_cuenta(c["id"]) if c else 0)
+
+
+@app.post("/api/mesa/<token>/abierta")
+def api_carta_abierta(token):
+    """El cliente acaba de abrir la carta. Solo se anota la mesa: nada de lo que mira."""
+    datos()
+    m = mesa_por_token(token)
+    if not session.get("rol"):
+        mirando[m["id"]] = time.monotonic()
+        with cambio:  # despierta ya mismo las pantallas del mesero y de la caja
+            cambio.notify_all()
+    return jsonify(ok=True)
 
 
 @app.get("/api/mesa/<token>/envio/<clave>")
@@ -571,8 +615,8 @@ def api_pedir(token):
     cuenta = c["id"] if c else db().execute(
         "INSERT INTO cuentas(mesa_id,abierta) VALUES(?,?)", (m["id"], ahora())).lastrowid
     # Lo que piden por el QR se le cuenta al mesero que atiende esa mesa.
-    pedido = db().execute("INSERT INTO pedidos(cuenta_id,clave,creado,mesero_id,atiende_id) VALUES(?,?,?,?,?)",
-                          (cuenta, clave, ahora(), w["id"] if w else None, w["id"] if w else m["mesero_id"])).lastrowid
+    pedido = db().execute("INSERT INTO pedidos(cuenta_id,clave,creado,mesero_id,atiende_id,avisar) VALUES(?,?,?,?,?,?)",
+                          (cuenta, clave, ahora(), w["id"] if w else None, w["id"] if w else m["mesero_id"], int(session.get("rol") not in ("caja", "cajero")))).lastrowid
     db().executemany("INSERT INTO items(pedido_id,plato_id,nombre,precio,cantidad,nota,costo) VALUES(?,?,?,?,?,?,?)",
                      [(pedido, *l) for l in lineas])
     if w and m["mesero_id"] is None:
@@ -625,16 +669,32 @@ def api_mesero():
     """El mesero ve sus mesas y las que nadie atiende, y sus ventas de hoy por mesa."""
     w = mesero_actual()
     mias, args = ("(m.mesero_id IS NULL OR m.mesero_id=?)", (w["id"],)) if w else ("1", ())
+    viendo, platos, sin_ver, del_qr = con_carta_abierta(), {}, set(), []
+    for x in db().execute("SELECT m.id, i.nombre, SUM(i.cantidad) AS cantidad FROM items i JOIN pedidos p ON p.id=i.pedido_id "
+                          "JOIN cuentas c ON c.id=p.cuenta_id JOIN mesas m ON m.id=c.mesa_id WHERE c.cerrada IS NULL "
+                          "AND p.estado<>'anulado' AND " + mias + " GROUP BY m.id, i.plato_id, i.nombre ORDER BY MIN(i.id)", args):
+        platos.setdefault(x["id"], []).append({"nombre": x["nombre"], "cantidad": x["cantidad"]})
+    for x in db().execute("SELECT p.id, p.mesero_id, p.visto, c.mesa_id FROM pedidos p JOIN cuentas c ON c.id=p.cuenta_id JOIN mesas m ON m.id=c.mesa_id "
+                          "WHERE c.cerrada IS NULL AND p.estado='nuevo' AND p.avisar=1 AND " + mias + " ORDER BY p.id", args):
+        if x["mesero_id"] is None:  # lo que tomó un mesero ya lo sabe él
+            if not x["visto"]:
+                sin_ver.add(x["mesa_id"])
+            del_qr.append({"id": x["id"], "mesa": x["mesa_id"]})
+    def situacion(m):
+        if m["id"] in platos:
+            return "pidiendo" if m["id"] in sin_ver else "pedido"
+        return "carta" if m["id"] in viendo else "ocupada" if m["ocupada"] else "libre"
     return jsonify(
         ventas=[dict(v) for v in db().execute(
             "SELECT m.id, m.nombre, COUNT(DISTINCT p.id) AS pedidos, SUM(i.precio*i.cantidad) AS total FROM pedidos p "
             "JOIN items i ON i.pedido_id=p.id JOIN cuentas c ON c.id=p.cuenta_id JOIN mesas m ON m.id=c.mesa_id "
             "WHERE p.atiende_id=? AND p.estado<>'anulado' AND p.creado GLOB ? GROUP BY m.id ORDER BY m.id",
             (w["id"], ahora()[:10] + "*"))] if w else None,
-        mesas=[dict(m) for m in db().execute(
-            "SELECT m.id, m.nombre, m.token, c.id IS NOT NULL AS ocupada FROM mesas m "
+        del_qr=del_qr,
+        mesas=[{**dict(m), "situacion": situacion(m), "platos": platos.get(m["id"], [])} for m in db().execute(
+            "SELECT m.id, m.nombre, m.token, c.id IS NOT NULL AS ocupada, c.abierta FROM mesas m "
             "LEFT JOIN cuentas c ON c.mesa_id=m.id AND c.cerrada IS NULL WHERE m.activa=1 AND " + mias + " ORDER BY m.id", args)],
-        listos=pedidos_con_items("p.estado='listo' AND " + mias, args))
+        listos=pedidos_con_items("p.estado='listo' AND " + mias, args) if con_cocina() else [])
 
 
 @app.get("/api/admin/meseros")
@@ -812,7 +872,7 @@ def api_quitar_aseador(aid):
 @requiere("caja", "cajero")
 @lectura
 def api_caja():
-    mesas, por_cuenta = [], {}
+    mesas, por_cuenta, viendo = [], {}, con_carta_abierta()
     for p in pedidos_con_items("c.cerrada IS NULL"):
         por_cuenta.setdefault(p["cuenta_id"], []).append(p)
     for m in db().execute(
@@ -820,7 +880,7 @@ def api_caja():
             "LEFT JOIN meseros w ON w.id=m.mesero_id LEFT JOIN cuentas c ON c.mesa_id=m.id AND c.cerrada IS NULL "
             "WHERE m.activa=1 OR c.id IS NOT NULL ORDER BY m.id").fetchall():
         pedidos = por_cuenta.get(m["cuenta"], [])
-        mesas.append({**dict(m), "pedidos": pedidos, "total": sum(p["total"] for p in pedidos if p["estado"] != "anulado")})
+        mesas.append({**dict(m), "mirando": m["id"] in viendo, "pedidos": pedidos, "total": sum(p["total"] for p in pedidos if p["estado"] != "anulado")})
     hoy = datetime.now().strftime("%Y-%m-%d") + "*"
     ventas = [dict(v) for v in db().execute(
         "SELECT c.id, m.nombre AS mesa, c.cerrada, c.metodo, c.total, c.propina FROM cuentas c "
@@ -933,6 +993,9 @@ def api_cobrar(cid):
                  (ts, metodo_cuenta, consumo, recibido_cuenta, t["id"], quien_soy(), ref_cuenta, propina, cid))
     db().executemany("INSERT INTO pagos(cuenta_id,metodo,monto,recibido,referencia) VALUES(?,?,?,?,?)",
                      [(cid, p["metodo"], p["monto"], p["recibido"], p["referencia"]) for p in pagos])
+    if not con_cocina():
+        entregar_cobrados(db(), cid)
+    mirando.pop(c["mesa_id"], None)  # ya pagaron: no están escogiendo
     cambio = sum(p["recibido"] - p["monto"] for p in pagos if p["metodo"] == "Efectivo")
     return jsonify(cambio=cambio)
 
@@ -947,17 +1010,20 @@ def api_anular(pid):
                      "WHERE p.id=? AND c.cerrada IS NULL", (pid,)).fetchone()
     if not p or p["estado"] == "anulado":
         raise Error("Ese pedido ya no se puede anular", 409)
-    if p["estado"] in ("listo", "entregado"):
+    cocina = con_cocina()
+    if cocina and p["estado"] in ("listo", "entregado"):
         raise Error("Ese pedido ya está listo y no se puede cancelar", 409)
-    if p["estado"] not in ("nuevo", "preparando"):
-        raise Error("Ese pedido ya no se puede anular", 409)
-    act = db().execute("UPDATE pedidos SET estado='anulado', anulado_por=?, anulado_motivo=?, anulado_en=? "
-                       "WHERE id=? AND estado IN ('nuevo','preparando')",
-                       (quien_soy(), motivo, ahora(), pid))
+    # Sin pantalla de cocina se cancela hasta que se cobre, y quien cancela dice si la comida ya se hizo.
+    if not cocina and not isinstance(d.get("preparado"), bool):
+        raise Error("La configuración cambió. Recarga la página y cancela de nuevo.", 409)
+    hecho = not cocina and d["preparado"]
+    act = db().execute("UPDATE pedidos SET estado='anulado', anulado_por=?, anulado_motivo=?, anulado_en=?, "
+                       "empezado=COALESCE(empezado,?) WHERE id=? AND estado=?",
+                       (quien_soy(), motivo, ahora(), ahora() if hecho else None, pid, p["estado"]))
     if not act.rowcount:
         raise Error("Ese pedido ya está listo y no se puede cancelar", 409)
     # Lo que la cocina aún no empezó vuelve al inventario; lo ya preparado se gastó.
-    if p["estado"] == "nuevo":
+    if (not hecho) if not cocina else p["estado"] == "nuevo":
         for i in db().execute("SELECT plato_id, cantidad FROM items WHERE pedido_id=?", (pid,)).fetchall():
             db().execute("UPDATE platos SET stock=stock+? WHERE id=? AND stock IS NOT NULL", (i["cantidad"], i["plato_id"]))
     if not db().execute("SELECT 1 FROM pedidos WHERE cuenta_id=? AND estado<>'anulado'", (p["cuenta_id"],)).fetchone():
@@ -998,10 +1064,41 @@ def api_inicio():
 
 
 @app.get("/api/admin/nuevos")
-@requiere("caja")
+@requiere("caja", "cajero")
 def api_nuevos():
-    """Contador rojo del menú lateral: pedidos que la cocina no ha empezado."""
-    return jsonify(nuevos=db().execute("SELECT COUNT(*) FROM pedidos WHERE estado='nuevo'").fetchone()[0], descuadres=descuadres())
+    """Avisos del menú. Sin pantalla de cocina, lo que piden por el QR o toma un mesero le avisa a la caja hasta que alguien lo vea."""
+    dueno = session["rol"] == "caja"
+    if con_cocina():
+        por_ver, nuevos = [], db().execute("SELECT COUNT(*) FROM pedidos WHERE estado='nuevo'").fetchone()[0]
+    else:
+        por_ver = pedidos_con_items("p.avisar=1 AND p.visto IS NULL AND p.estado='nuevo' AND c.cerrada IS NULL")
+        nuevos = len(por_ver)
+    viendo = con_carta_abierta()
+    carta = [dict(m) for m in db().execute("SELECT id, nombre FROM mesas m WHERE activa=1 AND NOT EXISTS("
+             "SELECT 1 FROM cuentas c WHERE c.mesa_id=m.id AND c.cerrada IS NULL) ORDER BY id") if m["id"] in viendo]
+    return jsonify(nuevos=nuevos, por_ver=por_ver, carta=carta, cocina=con_cocina(), descuadres=descuadres() if dueno else [])
+
+
+@app.post("/api/pedido/<int:pid>/visto")
+@requiere("caja", "cajero")
+@transaccion
+def api_visto(pid):
+    datos()
+    db().execute("UPDATE pedidos SET visto=? WHERE id=? AND visto IS NULL", (ahora(), pid))
+    return jsonify(ok=True)
+
+
+@app.post("/api/admin/pantalla-cocina")
+@requiere("caja")
+@transaccion
+def api_pantalla_cocina():
+    activa = datos().get("activa")
+    if not isinstance(activa, bool):
+        raise Error("Datos inválidos")
+    guardar_cfg(db(), "pantalla_cocina", "1" if activa else "0")
+    if not activa:
+        entregar_cobrados(db())
+    return jsonify(ok=True)
 
 
 @app.get("/api/admin/pedidos")

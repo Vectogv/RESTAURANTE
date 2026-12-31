@@ -31,6 +31,13 @@ export const CAMPO_PESOS = { inputMode: 'numeric', autoComplete: 'off', onInput:
 } };
 export const ESTADO = { nuevo: 'En cocina', preparando: 'En preparación', listo: 'Listo', entregado: 'Entregado', anulado: 'Anulado' };
 
+/* Sin pantalla de cocina (lo normal) nadie marca los pedidos: solo importa si ya se cobraron. */
+let cocina = false;
+export const conCocina = () => cocina;
+export const fijarCocina = v => { cocina = !!v; };
+export const nombreEstado = p => cocina || p.estado === 'anulado' ? ESTADO[p.estado] : p.pagado ? 'Cobrado' : 'Por cobrar';
+export const claseEstado = p => cocina || p.estado === 'anulado' ? p.estado : p.pagado ? 'entregado' : 'preparando';
+
 const sinRespuesta = new Map();  // envíos que quizá se guardaron: si se repiten llevan la misma marca y no se duplican
 const marcaNueva = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
 
@@ -117,6 +124,31 @@ export function useConsulta(url, enVivo) {
     return () => { oyentes.delete(cargar); clearInterval(reloj); turno.current++; };
   }, [url, Boolean(enVivo)]);
   return [datos, cargar, error];
+}
+
+/** Dos tonos cortos; si el navegador aún no deja sonar, el aviso se ve igual. */
+export function sonar() {
+  try {
+    const c = new AudioContext();
+    [[880, 0], [1175, 0.18]].forEach(([tono, a]) => {
+      const o = c.createOscillator(), v = c.createGain();
+      o.frequency.value = tono; v.gain.value = 0.2; o.connect(v).connect(c.destination);
+      o.start(c.currentTime + a); o.stop(c.currentTime + a + 0.15);
+    });
+    setTimeout(() => c.close(), 1000);
+  } catch { /* sin sonido */ }
+}
+
+/** Avisa una vez cuando en una mesa libre abren la carta. `mesas`: [{id, nombre}] de las que la están viendo. */
+export function useAvisoCarta(mesas, avisar) {
+  const antes = useRef(null);
+  const ids = mesas?.map(m => m.id).join();
+  useEffect(() => {
+    if (!mesas) return;
+    const nuevas = antes.current ? mesas.filter(m => !antes.current.has(m.id)) : [];
+    antes.current = new Set(mesas.map(m => m.id));
+    if (nuevas.length) avisar(`${nuevas.map(m => m.nombre).join(', ')}: ${nuevas.length > 1 ? 'están' : 'está'} revisando la carta`);
+  }, [ids]);
 }
 
 /** Mensaje flotante. Devuelve [elemento, avisar(texto, esError)]. */

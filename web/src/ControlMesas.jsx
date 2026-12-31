@@ -1,16 +1,18 @@
 import { Armchair } from 'lucide-react';
-import { cuando, pesos } from './comun.jsx';
+import { conCocina, cuando, pesos } from './comun.jsx';
 import './mesas.css';
 
 const estados = {
   disponible: 'Disponible',
+  carta: 'Revisando carta',
   cocina: 'En cocina',
   ocupada: 'Ocupada',
   cobrar: 'Por cobrar',
 };
 
-function estadoMesa({ cuenta, pedidos = [] }) {
-  if (cuenta == null) return 'disponible';
+function estadoMesa({ cuenta, mirando, pedidos = [] }) {
+  if (cuenta == null) return mirando ? 'carta' : 'disponible';
+  if (!conCocina()) return pedidos.some(p => p.estado !== 'anulado') ? 'cobrar' : 'ocupada';
 
   if (pedidos.some(({ estado }) =>
     estado === 'nuevo' || estado === 'preparando'

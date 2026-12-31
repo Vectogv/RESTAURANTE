@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api, Dialogo, ESTADO, pesos, useAviso, useConsulta } from './comun.jsx';
+import { api, Dialogo, claseEstado, nombreEstado, pesos, useAviso, useConsulta } from './comun.jsx';
 import ControlMesas from './ControlMesas.jsx';
 import CancelarPedido from './CancelarPedido.jsx';
 
@@ -22,7 +22,7 @@ function Cuenta({ m, mesas, meseros, admin, recargar, cerrar, avisar }) {
     }}><option value="">Elegir mesa libre</option>{libres.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}</select></label>}
     {m.pedidos.length === 0 && <p>Mesa libre, sin pedidos.</p>}
     {m.pedidos.map(p => <div className="tarjeta" key={p.id}>
-      <div className="fila"><span className="suave">Pedido {p.id}</span><span className={'estado ' + p.estado}>{ESTADO[p.estado]}</span></div>
+      <div className="fila"><span className="suave">Pedido {p.id}</span><span className={'estado ' + claseEstado(p)}>{nombreEstado(p)}</span></div>
       {p.items.map((i, k) => <div className="fila" key={k}><span>{i.cantidad} × {i.nombre}</span><span className="num">{pesos(i.precio * i.cantidad)}</span></div>)}
       {p.anulado_motivo && <p className="suave">Motivo: {p.anulado_motivo}{p.anulado_por ? ` · ${p.anulado_por}` : ''}</p>}
       {admin && p.estado !== 'anulado' && <CancelarPedido pedido={p} alCancelar={recargar} />}

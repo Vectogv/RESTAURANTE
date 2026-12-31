@@ -162,10 +162,11 @@ export function Usuarios() {
     e.preventDefault(); const f = e.target;
     try { await api('/api/admin/pin-cocina', { pin: new FormData(f).get('pin') }); f.reset(); avisar('PIN de cocina cambiado'); } catch (x) { avisar(x.message, true); }
   };
+  const [s] = useConsulta('/api/sesion');
   return <main className="pila">{aviso}<header className="cabecera"><div><h1>Usuarios</h1><p className="suave">Admin ve todo. Cada cajero y mesero entra con lo suyo y solo ve su parte.</p></div></header>
     <div className="dos"><Cajeros avisar={avisar} /><Meseros avisar={avisar} /><Aseadores avisar={avisar} />
-      <form className="tarjeta pila" onSubmit={guardar}><h2>Cocina</h2><p className="suave">La cocina entra con un solo PIN. Si lo cambias, el anterior deja de servir para entrar.</p>
-        <label>Nuevo PIN (4 números o más)<input name="pin" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{4,12}" title="De 4 a 12 números" required /></label><button className="primario">Cambiar PIN</button></form></div></main>;
+      {s?.cocina && <form className="tarjeta pila" onSubmit={guardar}><h2>Cocina</h2><p className="suave">La cocina entra con un solo PIN. Si lo cambias, el anterior deja de servir para entrar.</p>
+        <label>Nuevo PIN (4 números o más)<input name="pin" type="password" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{4,12}" title="De 4 a 12 números" required /></label><button className="primario">Cambiar PIN</button></form>}</div></main>;
 }
 
 export function Qr() {
@@ -210,11 +211,18 @@ export function Ajustes() {
     e.preventDefault(); const f = e.target;
     try { await api('/api/admin/ajustes', Object.fromEntries(new FormData(f))); f.clave.value = ''; avisar('Ajustes guardados'); } catch (x) { avisar(x.message, true); }
   };
+  const cocina = async () => {
+    if (!confirm(s.cocina ? '¿Apagar la pantalla de cocina? Las órdenes avanzarán solas: se crean, se cobran y quedan entregadas.' : '¿Encender la pantalla de cocina? El cocinero tendrá que entrar con PIN y marcar cada pedido.')) return;
+    try { await api('/api/admin/pantalla-cocina', { activa: !s.cocina }); location.reload(); } catch (x) { avisar(x.message, true); }
+  };
   return <main className="pila">{aviso}<form className="tarjeta pila angosto" onSubmit={guardar}><h1>Configuración</h1>
     <label>Nombre del restaurante<input name="nombre" maxLength="60" required defaultValue={s.negocio} /></label>
     <label>Correo del dueño<input name="correo" type="email" maxLength="120" required defaultValue={s.correo} /></label>
     <label>Nueva contraseña<input name="clave" type="password" minLength="8" autoComplete="new-password" placeholder="Sin cambios" /></label>
-    <button className="primario">Guardar ajustes</button></form></main>;
+    <button className="primario">Guardar ajustes</button></form>
+    <section className="tarjeta pila angosto"><h2>Pantalla de cocina: {s.cocina ? 'encendida' : 'apagada'}</h2>
+      <p className="suave">{s.cocina ? 'El cocinero entra con PIN y marca cada pedido.' : 'Todo es automático: la orden se crea, se puede cobrar enseguida y al cobrar queda entregada. Nadie tiene que marcar nada.'}</p>
+      <button type="button" onClick={cocina}>{s.cocina ? 'Apagar pantalla de cocina' : 'Encender pantalla de cocina'}</button></section></main>;
 }
 
 function Aseadores({ avisar }) {

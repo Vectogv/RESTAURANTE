@@ -1,14 +1,17 @@
 import { useEffect } from 'react';
-import { pesos, useConsulta } from './comun.jsx';
+import { api, pesos, useConsulta } from './comun.jsx';
 
-function Hoja({ url, children }) {
+function Hoja({ url, alCargar, children }) {
   const [d, , error] = useConsulta(url);
-  useEffect(() => { if (d) print(); }, [d]);
+  useEffect(() => { if (d) { alCargar?.(); print(); } }, [d]);
   if (!d) return <main>{error?.message}</main>;
   return <div className="rollo">{children(d)}</div>;
 }
-export const Ticket = ({ id }) => <Hoja url={`/api/pedido/${id}`}>{p => <><h1>{p.mesa}</h1><p className="c">Pedido {p.id}<br />{p.creado}{p.mesero && <><br />Tomó {p.mesero}</>}</p><hr />
+export function Ticket({ id }) {
+  const visto = () => { api(`/api/pedido/${id}/visto`, {}).catch(() => {}); };  // con la comanda en pantalla, la caja ya lo vio
+  return <Hoja url={`/api/pedido/${id}`} alCargar={visto}>{p => <><h1>{p.mesa}</h1><p className="c">Pedido {p.id}<br />{p.creado}{p.mesero && <><br />Tomó {p.mesero}</>}</p><hr />
   {p.items.map((i, k) => <div key={k}><p className="grande">{i.cantidad} x {i.nombre}</p>{i.nota && <p>** {i.nota}</p>}</div>)}<hr /></>}</Hoja>;
+}
 
 export const Recibo = ({ id }) => <Hoja url={`/api/cuenta/${id}`}>{c => {
   const propina = c.propina || 0;

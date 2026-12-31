@@ -21,8 +21,118 @@ class Pruebas(unittest.TestCase):
         a.fallos.clear()
         self.cli, self.caja, self.coc = (a.app.test_client() for _ in range(3))
         self.assertEqual(self.caja.post("/api/entrar", json={"correo": "Caja@demo.com", "clave": "Demo2026"}).status_code, 200)
+        self.pantalla(True)
         self.assertEqual(self.coc.post("/api/entrar", json={"pin": PINES["cocina"]}).status_code, 200)
         self.caj = self.nuevo_cajero("CajaBase")
+
+    def pantalla(self, activa):
+        self.assertEqual(self.caja.post("/api/admin/pantalla-cocina", json={"activa": activa}).status_code, 200)
+
+    def test_sin_pantalla_de_cocina(self):
+        """Crear orden -> cobrar enseguida -> queda entregada sola; nadie marca estados."""
+        self.pantalla(False)
+        self.assertFalse(self.cli.get("/api/sesion").json["cocina"])
+        self.assertEqual(self.cli.post("/api/entrar", json={"pin": PINES["cocina"]}).status_code, 403)
+        self.assertIsNone(self.coc.get("/api/sesion").json["rol"])
+        self.assertEqual(self.caja.post("/api/admin/pantalla-cocina", json={"activa": 1}).status_code, 400)
+        self.assertEqual(self.caj.post("/api/admin/pantalla-cocina", json={"activa": True}).status_code, 403)
+        for n in range(3):
+            self.caja.post("/api/admin/mesa", json={"nombre": f"Auto {n}"})
+        mesa = lambda n: [x for x in self.caja.get("/api/caja").json["mesas"] if x["nombre"] == f"Auto {n}"][0]
+        def pedir(cli, n, clave, plato=3, cant=1):
+            r = cli.post(f"/api/mesa/{mesa(n)['token']}/pedido", json={"clave": clave, "items": [{"plato": plato, "cantidad": cant}]})
+            self.assertEqual(r.status_code, 200, r.json)
+            return r.json["pedido"]
+        por_ver = lambda cli: [x["id"] for x in cli.get("/api/admin/nuevos").json["por_ver"]]
+        ficha = lambda i: [x for x in self.caja.get("/api/admin/pedidos").json["pedidos"] if x["id"] == i][0]
+
+        # lo de la caja no se avisa a sí misma; lo del QR sí, al dueño y al cajero, hasta que alguien lo vea
+        propio, qr = pedir(self.caj, 0, "au1"), pedir(self.cli, 0, "au2")
+        for quien in (self.caja, self.caj):
+            self.assertIn(qr, por_ver(quien))
+            self.assertNotIn(propio, por_ver(quien))
+        self.assertEqual(self.cli.post(f"/api/pedido/{qr}/visto", json={}).status_code, 401)
+        self.assertEqual(self.caj.post(f"/api/pedido/{qr}/visto", json={}).status_code, 200)
+        self.assertNotIn(qr, por_ver(self.caja))
+
+        # se cobra sin que nadie marque nada, y todo queda entregado
+        self.caj.post("/api/admin/efectivo/abrir", json={"base": 0})
+        m = mesa(0)
+        self.assertEqual([ficha(i)["pagado"] for i in (propio, qr)], [0, 0])
+        r = self.caj.post(f"/api/cuenta/{m['cuenta']}/cobrar", json={"metodo": "Efectivo", "total": m["total"], "recibido": m["total"]})
+        self.assertEqual(r.status_code, 200, r.json)
+        for i in (propio, qr):
+            self.assertEqual((ficha(i)["estado"], ficha(i)["pagado"]), ("entregado", 1))
+            self.assertEqual(self.caj.post(f"/api/pedido/{i}/anular", json={"motivo": "tarde"}).status_code, 409)
+
+        # cancelar: vuelve al inventario, salvo que la comida ya se haya hecho
+        self.caja.post("/api/admin/plato/6/stock", json={"stock": 10})
+        stock = lambda: [x for x in self.caja.get("/api/admin").json["platos"] if x["id"] == 6][0]["stock"]
+        a1, a2 = pedir(self.cli, 1, "au3", 6, 2), pedir(self.cli, 1, "au4", 6, 3)
+        self.assertEqual(stock(), 5)
+        self.assertEqual(self.caj.post(f"/api/pedido/{a1}/anular", json={"motivo": "x", "preparado": False}).status_code, 200)
+        self.assertEqual(stock(), 7)
+        self.assertEqual(self.caj.post(f"/api/pedido/{a2}/anular", json={"motivo": "x", "preparado": True}).status_code, 200)
+        self.assertEqual(stock(), 7)
+        self.assertTrue(ficha(a2)["empezado"])
+        self.assertIsNone(mesa(1)["cuenta"])
+        self.assertNotIn(a2, por_ver(self.caja))
+
+        # lo que quedó «listo» cuando había pantalla también se puede cancelar o cobrar
+        self.pantalla(True)
+        v = pedir(self.cli, 2, "au5")
+        for e in ("nuevo", "preparando"):
+            self.caja.post(f"/api/pedido/{v}/estado", json={"desde": e})
+        self.pantalla(False)
+        self.assertEqual(self.caj.post(f"/api/pedido/{v}/anular", json={"motivo": "x", "preparado": True}).status_code, 200)
+
+        # con pantalla, cobrar no saca el pedido de la cocina; al apagarla, lo ya cobrado queda entregado
+        self.pantalla(True)
+        w = pedir(self.cli, 2, "au6")
+        m = mesa(2)
+        self.assertEqual(self.caj.post(f"/api/cuenta/{m['cuenta']}/cobrar", json={"metodo": "Efectivo", "total": m["total"], "recibido": m["total"]}).status_code, 200)
+        self.assertEqual(ficha(w)["estado"], "nuevo")
+        self.pantalla(False)
+        self.assertEqual(ficha(w)["estado"], "entregado")
+
+    def test_mesero_ve_que_pasa_en_la_mesa(self):
+        self.pantalla(False)
+        a.mirando.clear()
+        self.caja.post("/api/admin/mesa", json={"nombre": "Mesa Ojo"})
+        self.caja.post("/api/admin/mesero", json={"nombre": "Ojo", "pin": "7711"})
+        mes = a.app.test_client()
+        self.assertEqual(mes.post("/api/entrar", json={"pin": "7711"}).status_code, 200)
+        mesa = lambda: [x for x in mes.get("/api/mesero").json["mesas"] if x["nombre"] == "Mesa Ojo"][0]
+        version = lambda cli: cli.get("/api/cambio?ya=1").json["v"]
+        self.assertEqual((mesa()["situacion"], mesa()["platos"]), ("libre", []))
+        u = f"/api/mesa/{mesa()['token']}"
+        mes.get(u)  # que el personal mire la carta no ocupa la mesa
+        self.assertEqual(mesa()["situacion"], "libre")
+        v, vc = version(mes), version(self.cli)
+        self.cli.get(u)  # una página que solo se refresca no cuenta como abrir la carta
+        self.assertEqual(mesa()["situacion"], "libre")
+        mes.post(u + "/abierta", json={})
+        self.assertEqual(mesa()["situacion"], "libre")
+        self.assertEqual(self.cli.post(u + "/abierta", json={}).status_code, 200)
+        self.assertEqual(self.cli.post("/api/mesa/noexiste/abierta", json={}).status_code, 404)
+        self.assertEqual(mesa()["situacion"], "carta")
+        self.assertNotEqual(version(mes), v)     # al mesero le avisa enseguida
+        self.assertEqual(version(self.cli), vc)  # a los demás clientes no
+        self.assertTrue([x for x in self.caja.get("/api/caja").json["mesas"] if x["nombre"] == "Mesa Ojo"][0]["mirando"])
+        a.mirando[mesa()["id"]] -= a.MIRANDO_SEG + 1  # cerró la carta sin pedir
+        self.assertEqual(mesa()["situacion"], "libre")
+        ids = [self.cli.post(u + "/pedido", json={"clave": f"ojo{n}", "items": [{"plato": 3, "cantidad": n}, {"plato": 7, "cantidad": 1}]}).json["pedido"] for n in (1, 2)]
+        self.assertEqual((mesa()["situacion"], [p["cantidad"] for p in mesa()["platos"]]), ("pidiendo", [3, 2]))
+        self.assertTrue(set(ids) <= {x["id"] for x in mes.get("/api/mesero").json["del_qr"]})
+        for i in ids:
+            self.caja.post(f"/api/pedido/{i}/visto", json={})
+        self.assertEqual(mesa()["situacion"], "pedido")
+        self.assertTrue(set(ids) <= {x["id"] for x in mes.get("/api/mesero").json["del_qr"]})  # que la caja lo vea no le quita el aviso al mesero
+        for i in ids:
+            self.assertEqual(self.caja.post(f"/api/pedido/{i}/anular", json={"motivo": "x"}).status_code, 409)  # pantalla vieja: no se adivina
+            self.caja.post(f"/api/pedido/{i}/anular", json={"motivo": "x", "preparado": False})
+        a.mirando.clear()
+        self.assertEqual((mesa()["situacion"], mesa()["platos"]), ("libre", []))
 
     def nuevo_cajero(self, nombre, pin=None):
         Pruebas._n += 1
