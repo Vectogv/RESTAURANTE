@@ -904,6 +904,7 @@ function CerrarCaja({ turno, enviar, ocupado }) {
   const contado = valor('contado');
   const llegaron = valor('transferencias');
   const queda = valor('queda') ?? 0;
+  const sobra = contado == null ? 0 : Math.max(0, contado - turno.esperado);
   const anotar = e => {
     const { name, value } = e.target;
     setEscrito(antes => ({ ...antes, [name]: value }));
@@ -962,15 +963,22 @@ function CerrarCaja({ turno, enviar, ocupado }) {
           <input {...CAMPO_PESOS} name="queda" placeholder="0" disabled={ocupado} />
           <span className="fc-campo-ayuda">Déjalo vacío si entregas todo.</span>
           <span className="fc-cuenta-viva" aria-live="polite">
-            {contado != null && (queda > contado
-              ? <span className="fc-resultado fc-falta"><CircleAlert size={15} aria-hidden="true" />Solo contaste {pesos(contado)}</span>
-              : <span className="fc-campo-ayuda">Entregas <strong>{pesos(contado - queda)}</strong></span>)}
+            {contado != null && (queda > contado - sobra
+              ? <span className="fc-resultado fc-falta"><CircleAlert size={15} aria-hidden="true" />{sobra > 0 ? `Pueden quedar máximo ${pesos(contado - sobra)}` : `Solo contaste ${pesos(contado)}`}</span>
+              : <span className="fc-campo-ayuda">Entregas <strong>{pesos(contado - sobra - queda)}</strong>{sobra > 0 && <> y aparte <strong>{pesos(sobra)}</strong></>}</span>)}
           </span>
         </label>
         <label>
           ¿A quién le entregas el dinero?
           <input name="entrega_a" maxLength={60} autoComplete="off" required disabled={ocupado} placeholder="Nombre" />
         </label>
+
+        {sobra > 0 && (
+          <p className="fc-aparte" role="status">
+            <CircleAlert size={18} aria-hidden="true" />
+            <span>Sobran <strong>{pesos(sobra)}</strong>. Cuenta otra vez. Si es correcto, <strong>déjalos aparte</strong>: no los mezcles con lo que entregas ni con la base. Al dueño le llega un aviso.</span>
+          </p>
+        )}
 
         <button type="submit" className="fc-boton-cierre" disabled={ocupado}>
           <LockKeyhole size={18} aria-hidden="true" />

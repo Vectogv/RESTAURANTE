@@ -2249,3 +2249,27 @@
   display: block;
   min-height: 1.9rem;
 }
+
+.fc-raiz .fc-aparte {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #66502b;
+  border-radius: 10px;
+  background: #392f1d;
+  color: var(--fc-oro-claro);
+  line-height: 1.45;
+}
+
+.fc-raiz .fc-aparte svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.fc-raiz .fc-aparte ~ .fc-boton-cierre {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}

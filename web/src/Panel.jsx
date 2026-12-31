@@ -31,7 +31,7 @@ export default function Panel({
   persona,
   items,
   actual,
-  nuevos,
+  nuevos, descuadres = 0,
   enLinea,
   salir,
   children,
@@ -114,6 +114,11 @@ export default function Panel({
             {ruta === '/pedidos' && nuevos > 0 && (
               <span className="p-contador" aria-label={`${nuevos} pedidos nuevos`}>
                 {nuevos}
+              </span>
+            )}
+            {ruta === '/efectivo' && descuadres > 0 && (
+              <span className="p-contador" aria-label={`${descuadres} ${descuadres === 1 ? 'caja descuadrada' : 'cajas descuadradas'}`}>
+                {descuadres}
               </span>
             )}
           </a>

@@ -16,7 +16,7 @@ import {
   Wallet
 } from 'lucide-react';
 import { pesos, useConsulta } from './comun.jsx';
-import { BotonRetiro, Cancelados, PorRevisar } from './Control.jsx';
+import { Alertas, BotonRetiro, Cancelados, PorRevisar } from './Control.jsx';
 import './flujo.css';
 import './negocio.css';
 
@@ -111,16 +111,29 @@ function Diferencia({ valor }) {
   );
 }
 
-/** Una caja que nadie contó no "cuadra": se dice cuánto quedó sin verificar. */
-function Cuadre({ efectivo, banco, sinContar, noLlegaron = 0, rechazados = 0 }) {
-  return (
+/** Efectivo y banco en su propio renglón, y lo que faltó aparte de lo que sobró: nunca se restan entre sí. */
+function Cuadre({ de: c }) {
+  const resultado = (falta, sobra) => (
     <>
-      {(efectivo !== 0 || !sinContar) && <Diferencia valor={efectivo} />}
-      {banco !== 0 && <span className="fc-campo-ayuda">En el banco: <Diferencia valor={banco} /></span>}
-      {sinContar > 0 && <span className="fc-campo-ayuda">Sin contar: <strong>{dinero(sinContar)}</strong></span>}
-      {noLlegaron > 0 && <span className="fc-campo-ayuda fc-negativo">No llegaron al banco: <strong>{dinero(noLlegaron)}</strong></span>}
-      {rechazados > 0 && <span className="fc-campo-ayuda fc-negativo">Gastos rechazados: <strong>{dinero(rechazados)}</strong></span>}
+      {falta > 0 && <Diferencia valor={-falta} />}
+      {sobra > 0 && <Diferencia valor={sobra} />}
+      {!falta && !sobra && <Diferencia valor={0} />}
     </>
+  );
+  const filas = [
+    // una caja que nadie contó no "cuadra": se dice cuánto quedó sin verificar
+    (c.falta > 0 || c.sobra > 0 || !c.sin_contar) && ['Efectivo', resultado(c.falta, c.sobra)],
+    (c.falta_banco > 0 || c.sobra_banco > 0 || !c.sin_contar) && ['Banco', resultado(c.falta_banco, c.sobra_banco)],
+    c.sin_contar > 0 && ['Sin contar', <strong>{dinero(c.sin_contar)}</strong>],
+    c.no_llegaron > 0 && ['No llegaron al banco', <strong className="fc-negativo">{dinero(c.no_llegaron)}</strong>],
+    c.rechazados > 0 && ['Gastos rechazados', <strong className="fc-negativo">{dinero(c.rechazados)}</strong>]
+  ].filter(Boolean);
+  return (
+    <dl className="ng-cuadre">
+      {filas.map(([nombre, valor]) => (
+        <div key={nombre}><dt>{nombre}</dt><dd>{valor}</dd></div>
+      ))}
+    </dl>
   );
 }
 
@@ -139,11 +152,11 @@ function Comparacion({ esperado, contado, banco = false }) {
   return (
     <div className="fc-comparacion">
       <div>
-        <span>{banco ? 'Registrado' : 'Esperado'}</span>
+        <span>{banco ? 'Registradas' : 'Esperado'}</span>
         <strong>{dinero(esperado)}</strong>
       </div>
       <div>
-        <span>{banco ? 'Llegó al banco' : 'Contado'}</span>
+        <span>{banco ? 'Recibido en el banco' : 'Contado'}</span>
         <strong>{dinero(contado)}</strong>
       </div>
       <div className="fc-comparacion-resultado">
@@ -267,6 +280,12 @@ function Resumen({ total: t }) {
           >
             {dinero(t.ganancia)}
           </strong>
+          {t.platos_sin_costo > 0 && (
+            <p className="ng-sin-costo" role="status">
+              <CircleAlert size={17} aria-hidden="true" />
+              <span>Falta descontar el costo de {t.platos_sin_costo === 1 ? '1 plato' : `${t.platos_sin_costo} platos`}. La ganancia real puede ser menor.</span>
+            </p>
+          )}
 
           <dl className="fc-desglose">
             {cuenta.map(([nombre, valor]) => (
@@ -285,104 +304,61 @@ function Resumen({ total: t }) {
           </p>
         </article>
       </div>
-
-      {t.platos_sin_costo > 0 && (
-        <div className="fc-alerta" role="status">
-          <CircleAlert size={20} aria-hidden="true" />
-          <p>
-            <strong>
-              {t.platos_sin_costo === 1
-                ? 'Se vendió 1 plato sin costo registrado.'
-                : `Se vendieron ${t.platos_sin_costo} platos sin costo registrado.`}
-            </strong>{' '}
-            Falta descontar ese costo. La ganancia real puede ser menor.
-          </p>
-        </div>
-      )}
-
-      <div className="ng-tres">
-        {medios.map(({ nombre, valor, icono: Icono, color }) => (
-          <article className="fc-panel ng-indicador" key={nombre}>
-            <div className="fc-medio-titulo">
-              <span className={`fc-icono fc-icono-${color}`}>
-                <Icono size={23} aria-hidden="true" />
-              </span>
-              <h2>{nombre}</h2>
-            </div>
-            <strong className="fc-cantidad">{dinero(valor)}</strong>
-          </article>
-        ))}
-      </div>
     </section>
   );
 }
 
 function Cajeros({ cajeros, total }) {
   const hayPropinas = cajeros.some(c => c.cuentas > 0);  // también en cero: así se nota quién no las anota
-  const hayTarjetas = cajeros.some(c => c.tarjetas > 0);
   return (
     <Seccion
       icono={Users}
-      titulo="Ventas por cajero"
+      titulo="Cuánto recaudó cada cajero"
       cantidad={cajeros.length}
-      ayuda="La diferencia suma lo que sobró y lo que faltó en los cierres de cada cajero. Las propinas están dentro del dinero recibido, pero no son venta."
+      ayuda="Lo que recibió cada uno y si al cerrar la caja le sobró o le faltó dinero."
     >
       {cajeros.length === 0 ? (
         <p className="ng-vacio">No hay ventas ni cierres de cajeros en este periodo.</p>
       ) : (
         <>
-          <table className="ng-tabla ng-cajeros" aria-label="Ventas y diferencias por cajero">
-            <thead>
-              <tr>
-                <th scope="col">Cajero</th>
-                <th scope="col">Efectivo</th>
-                <th scope="col">Transferencias</th>
-                {hayTarjetas && <th scope="col">Tarjetas</th>}
-                {hayPropinas && <th scope="col">Propinas</th>}
-                <th scope="col">Ventas</th>
-                <th scope="col">Diferencia al cerrar</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cajeros.map(c => (
-                <tr key={c.cajero_id ?? 'sin'}>
-                  <td data-label="Cajero">
-                    <div className="ng-persona">
-                      <strong>{c.nombre || 'Sin nombre'}</strong>
-                      <span>
-                        {c.cierres === 1 ? '1 cierre' : `${c.cierres} cierres`}
-                      </span>
-                    </div>
-                  </td>
-                  <td data-label="Efectivo">{dinero(c.efectivo)}</td>
-                  <td data-label="Transferencias">{dinero(c.transferencias)}</td>
-                  {hayTarjetas && <td data-label="Tarjetas">{dinero(c.tarjetas)}</td>}
-                  {hayPropinas && <td data-label="Propinas">{dinero(c.propinas)}<span className="fc-campo-ayuda">En {c.con_propina} de {c.cuentas} {c.cuentas === 1 ? 'cuenta' : 'cuentas'}</span></td>}
-                  <td data-label="Ventas">
-                    <strong className="ng-oro">{dinero(c.ventas)}</strong>
-                  </td>
-                  <td data-label="Diferencia al cerrar">
-                    {c.cierres > 0 ? (
-                      <Cuadre efectivo={c.diferencia} banco={c.diferencia_banco} sinContar={c.sin_contar} noLlegaron={c.no_llegaron} rechazados={c.rechazados} />
-                    ) : (
-                      <span className="fc-vacio">Sin cierres</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className="ng-cajeros" aria-label="Recaudo por cajero">
+            {cajeros.map(c => (
+              <li className="ng-cajero" key={c.cajero_id ?? 'sin'}>
+                <div className="ng-fila">
+                  <h3>{c.nombre || 'Sin nombre'}</h3>
+                  <span>{c.cierres === 0 ? 'Sin cierres' : c.cierres === 1 ? '1 cierre' : `${c.cierres} cierres`}</span>
+                </div>
+                <div className="ng-recaudo">
+                  <span>Recaudó</span>
+                  <strong>{dinero(c.efectivo + c.transferencias + c.tarjetas)}</strong>
+                </div>
+                <dl className="ng-lineas">
+                  <div><dt>Efectivo</dt><dd>{dinero(c.efectivo)}</dd></div>
+                  <div><dt>Transferencias</dt><dd>{dinero(c.transferencias)}</dd></div>
+                  {c.tarjetas > 0 && <div><dt>Tarjetas</dt><dd>{dinero(c.tarjetas)}</dd></div>}
+                </dl>
+                {hayPropinas && (
+                  <dl className="ng-lineas ng-reparto">
+                    <div><dt>Ventas</dt><dd>{dinero(c.ventas)}</dd></div>
+                    <div><dt>Propinas<small>En {c.con_propina} de {c.cuentas} {c.cuentas === 1 ? 'cuenta' : 'cuentas'}</small></dt><dd>{dinero(c.propinas)}</dd></div>
+                  </dl>
+                )}
+                <div className="ng-al-cerrar">
+                  <h4>Al cerrar la caja</h4>
+                  {c.cierres > 0
+                    ? <Cuadre de={c} />
+                    : <p>Todavía no ha cerrado en este periodo.</p>}
+                </div>
+              </li>
+            ))}
+          </ul>
 
-          <div className="ng-pie-tabla">
-            <strong>Diferencia de todos los cierres</strong>
-            {cajeros.some(c => c.cierres > 0) ? (
-              <span>
-                <Cuadre efectivo={total.diferencia} banco={total.diferencia_banco} sinContar={total.sin_contar} />
-              </span>
-            ) : (
-              <span className="fc-vacio">Sin cierres</span>
-            )}
-          </div>
+          {cajeros.length > 1 && cajeros.some(c => c.cierres > 0) && (
+            <div className="ng-pie-tabla">
+              <strong>Todos los cierres juntos</strong>
+              <Cuadre de={total} />
+            </div>
+          )}
         </>
       )}
     </Seccion>
@@ -549,14 +525,18 @@ function Cierres({ cierres }) {
   );
 }
 
-function Informe({ url }) {
+/** "revisar" va en medio: primero los resultados, luego lo que falta confirmar. Sale aunque el informe no cargue. */
+function Informe({ url, revisar }) {
   const [d, recargar, error] = useConsulta(url, true);
 
   if (!d && !error) {
     return (
-      <div className="fc-panel ng-vacio" role="status">
-        Cargando el consolidado…
-      </div>
+      <>
+        <div className="fc-panel ng-vacio" role="status">
+          Cargando el consolidado…
+        </div>
+        {revisar}
+      </>
     );
   }
 
@@ -576,6 +556,8 @@ function Informe({ url }) {
         </div>
       )}
 
+      {!d && revisar}
+
       {d && (
         <>
           <p className="ng-rango">
@@ -594,9 +576,10 @@ function Informe({ url }) {
           )}
 
           <Cajeros cajeros={d.cajeros} total={d.total} />
+          {revisar}
           <CajasAbiertas abiertas={d.abiertas} recargar={recargar} />
-          <Cancelados pedidos={d.cancelados} />
           <Cierres cierres={d.cierres} />
+          <Cancelados pedidos={d.cancelados} />
         </>
       )}
     </>
@@ -607,6 +590,7 @@ export default function Consolidado() {
   const [hoy, setHoy] = useState(() => fechaLocal());
   const [periodo, setPeriodo] = useState('dia');
   const [seleccion, setSeleccion] = useState(null);
+  const control = useConsulta('/api/admin/control', true);
 
   useEffect(() => {
     const actualizar = () => setHoy(fechaLocal());
@@ -685,9 +669,9 @@ export default function Consolidado() {
         </nav>
       </div>
 
-      <PorRevisar />
+      <Alertas control={control} />
 
-      <Informe key={url} url={url} />
+      <Informe key={url} url={url} revisar={<PorRevisar control={control} />} />
 
       <p className="ng-nota">
         Información para el control interno de Mi Finquita. La ganancia es

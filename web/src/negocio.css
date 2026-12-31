@@ -382,37 +382,7 @@
   background: #ffffff03;
 }
 
-.panel .flujo.ng-pagina .ng-cajeros th:first-child {
-  width: 17%;
-}
 
-.panel .flujo.ng-pagina .ng-cajeros th:nth-child(2) {
-  width: 15%;
-}
-
-.panel .flujo.ng-pagina .ng-cajeros th:nth-child(3) {
-  width: 17%;
-}
-
-.panel .flujo.ng-pagina .ng-cajeros th:nth-child(4) {
-  width: 14%;
-}
-
-.panel .flujo.ng-pagina .ng-cajeros th:nth-child(5) {
-  width: 16%;
-}
-
-.panel .flujo.ng-pagina .ng-cajeros th:last-child {
-  width: 21%;
-}
-
-.panel .flujo.ng-pagina .ng-cajeros :is(th, td):not(:first-child) {
-  text-align: right;
-}
-
-.panel .flujo.ng-pagina .ng-cajeros td {
-  vertical-align: middle;
-}
 
 .panel .flujo.ng-pagina .ng-persona {
   display: grid;
@@ -1081,13 +1051,6 @@
     margin-bottom: 0;
   }
 
-  .panel .flujo.ng-pagina .ng-cajeros .ng-persona {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 5px 12px;
-  }
 
   .panel .flujo.ng-pagina .ng-cierres .ng-turno {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1303,21 +1266,8 @@
     font-size: 14px;
   }
 
-  .panel .flujo.ng-pagina .ng-cajeros tbody tr {
-    grid-template-columns: minmax(0, 1fr);
-  }
 
-  .panel .flujo.ng-pagina .ng-cajeros tbody tr td:not(:first-child):not(:last-child) {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 4px 8px;
-  }
 
-  .panel .flujo.ng-pagina .ng-cajeros td:not(:first-child)::before {
-    margin-bottom: 0;
-  }
 
   .panel .flujo.ng-pagina .ng-cierres .ng-turno {
     grid-template-columns: minmax(0, 1fr);
@@ -1493,4 +1443,199 @@
 
 .panel .flujo.ng-pagina .ng-tabla td .fc-campo-ayuda {
   display: block;
+}
+
+
+
+/* Caja que cerró con dinero de más o de menos */
+.panel .flujo.ng-pagina .ng-alerta-caja {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 16px var(--ng-espacio);
+  background: #392f1d;
+  border-color: #8a6a30;
+}
+
+.panel .flujo.ng-pagina .ng-alerta-caja.ng-alerta-falta {
+  background: #3c2022;
+  border-color: #8d4347;
+}
+
+.panel .flujo.ng-pagina .ng-alerta-caja > svg {
+  flex: none;
+  color: var(--fc-oro);
+}
+
+.panel .flujo.ng-pagina .ng-alerta-falta > svg,
+.panel .flujo.ng-pagina .ng-falta {
+  color: #ffaaa1;
+}
+
+.panel .flujo.ng-pagina .ng-sobra {
+  color: #ffd98a;
+}
+
+.panel .flujo.ng-pagina .ng-alerta-caja > div {
+  flex: 1 1 260px;
+  display: grid;
+  gap: 4px;
+}
+
+.panel .flujo.ng-pagina .ng-alerta-caja :is(h2, p) {
+  margin: 0;
+}
+
+.panel .flujo.ng-pagina .ng-alerta-caja h2 {
+  font-size: 17px;
+}
+
+.panel .flujo.ng-pagina .ng-alerta-caja > div > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+
+/* Una ficha por cajero */
+.panel .flujo.ng-pagina .ng-cajeros {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0 var(--ng-espacio) var(--ng-espacio);
+  list-style: none;
+}
+
+.panel .flujo.ng-pagina .ng-cajero {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+  background: #151d1b;
+  border: 1px solid #34443e;
+  border-radius: 12px;
+}
+
+.panel .flujo.ng-pagina .ng-cajero :is(h3, h4, p, dl, dd) {
+  margin: 0;
+}
+
+.panel .flujo.ng-pagina .ng-cajero h3 {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.panel .flujo.ng-pagina .ng-cajero :is(.ng-fila > span, .ng-recaudo > span, small, .ng-al-cerrar p) {
+  color: var(--fc-secundario);
+  font-size: 13px;
+}
+
+.panel .flujo.ng-pagina .ng-recaudo {
+  display: grid;
+  gap: 2px;
+}
+
+.panel .flujo.ng-pagina .ng-recaudo strong {
+  color: #fff;
+  font-size: 30px;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -0.6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel .flujo.ng-pagina :is(.ng-lineas, .ng-cuadre) {
+  display: grid;
+  gap: 9px;
+  font-size: 15px;
+}
+
+.panel .flujo.ng-pagina :is(.ng-lineas, .ng-cuadre) > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.panel .flujo.ng-pagina .ng-lineas dt small {
+  display: block;
+}
+
+.panel .flujo.ng-pagina :is(.ng-lineas, .ng-cuadre) dd {
+  margin: 0 0 0 auto;
+  font-weight: 650;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel .flujo.ng-pagina .ng-reparto {
+  padding-top: 12px;
+  border-top: 1px solid #2b3834;
+}
+
+.panel .flujo.ng-pagina .ng-al-cerrar {
+  display: grid;
+  gap: 10px;
+  margin-top: auto;
+  padding: 14px;
+  background: #0f1514;
+  border-radius: 10px;
+}
+
+.panel .flujo.ng-pagina .ng-al-cerrar h4 {
+  font-size: 14px;
+}
+
+.panel .flujo.ng-pagina .ng-pie-tabla .ng-cuadre {
+  flex: 0 1 300px;
+  margin: 0;
+}
+
+.panel .flujo.ng-pagina .ng-alertas {
+  display: grid;
+  gap: 10px;
+}
+
+.panel .flujo.ng-pagina .ng-alerta-caja h2 span {
+  color: var(--fc-secundario);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.panel .flujo.ng-pagina .ng-cajeros:has(> :last-child:nth-child(2)) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+
+.panel .flujo.ng-pagina .ng-cuadre > div {
+  align-items: baseline;
+}
+
+.panel .flujo.ng-pagina .ng-cuadre dd {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+
+.panel .flujo.ng-pagina .ng-sin-costo {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: #ffd98a;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.panel .flujo.ng-pagina .ng-sin-costo svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+@media (max-width: 640px) {
+  .panel .flujo.ng-pagina .ng-pie-tabla .ng-cuadre {
+    flex-basis: 100%;
+  }
 }

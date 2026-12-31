@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { CircleCheck, ClipboardCheck, HandCoins, Landmark, Receipt, Undo2, XCircle } from 'lucide-react';
-import { api, CAMPO_PESOS, cuando, Dialogo, pesos, useConsulta } from './comun.jsx';
+import { CircleAlert, CircleCheck, ClipboardCheck, HandCoins, Landmark, Receipt, Undo2, XCircle } from 'lucide-react';
+import { api, CAMPO_PESOS, cuando, Dialogo, pesos } from './comun.jsx';
 
 const plata = t => +String(t || '').replace(/\D/g, '');
 
@@ -55,9 +55,39 @@ const Foto = ({ gasto: g }) => g.foto
   ? <a className="ng-boton" href={`/api/admin/dinero/${g.id}/foto`} target="_blank" rel="noopener noreferrer"><Receipt size={16} aria-hidden="true" />Ver recibo</a>
   : <span className="ng-sin-recibo">{g.persona_tipo ? 'Pago a personal' : 'Sin recibo'}</span>;
 
+const sobraOFalta = (n, donde) => n !== 0 && <strong className={n < 0 ? 'ng-falta' : 'ng-sobra'}>{n < 0 ? 'Faltan' : 'Sobran'} {pesos(Math.abs(n))} {donde}</strong>;
+
+/** Cajas que cerraron con dinero de más o de menos, primero las que faltan. Se quedan hasta que el dueño dice que se enteró. */
+export function Alertas({ control: [d, recargar] }) {
+  const [ocupado, setOcupado] = useState(null);
+  const [fallo, setFallo] = useState('');
+  const falta = x => x.diferencia < 0 || x.diferencia_banco < 0;
+  if (!d?.descuadres.length) return null;
+  const enterado = async id => {
+    setFallo(''); setOcupado(id);
+    try { await api(`/api/admin/turno/${id}/enterado`, {}); } catch (x) { setFallo(x.message); }
+    await recargar();
+    setOcupado(null);
+  };
+  return (
+    <section className="ng-alertas" aria-label="Cajas descuadradas">
+      {[...d.descuadres].sort((a, b) => falta(b) - falta(a)).map(x => (
+        <div className={`fc-panel ng-alerta-caja ${falta(x) ? 'ng-alerta-falta' : ''}`} role="alert" key={x.id}>
+          <CircleAlert size={24} aria-hidden="true" />
+          <div>
+            <h2>{x.cajero} <span>cerró {cuando(x.cerrado)}</span></h2>
+            <p>{sobraOFalta(x.diferencia, 'en efectivo')}{sobraOFalta(x.diferencia_banco, 'en el banco')}</p>
+          </div>
+          <button type="button" className="ng-boton" disabled={ocupado === x.id} onClick={() => enterado(x.id)}><CircleCheck size={17} aria-hidden="true" />Enterado</button>
+        </div>
+      ))}
+      {fallo && <p className="error" role="alert">{fallo}</p>}
+    </section>
+  );
+}
+
 /** Lo que solo el dueño puede confirmar: el banco, los gastos y el dinero que le entregan. */
-export function PorRevisar() {
-  const [d, recargar, error] = useConsulta('/api/admin/control', true);
+export function PorRevisar({ control: [d, recargar, error] }) {
   const [pregunta, setPregunta] = useState(null);
   const [ocupado, setOcupado] = useState('');
   const [fallo, setFallo] = useState('');
@@ -84,7 +114,7 @@ export function PorRevisar() {
         <h2>Por revisar</h2>
         <span className="fc-contador">{total}</span>
       </div>
-      <p className="ng-ayuda-seccion">Solo tú puedes confirmar esto. Aparece aquí aunque sea de otro día.</p>
+      <p className="ng-ayuda-seccion">Pendientes que solo tú puedes confirmar, incluidos los de otros días.</p>
       {fallo && <p className="error" role="alert">{fallo}</p>}
       {total === 0 && <p className="ng-vacio"><CircleCheck size={18} aria-hidden="true" /> No tienes nada pendiente por revisar.</p>}
 
@@ -119,7 +149,7 @@ export function PorRevisar() {
           const monto = e.contado - (e.queda || 0);
           return (
             <Fila key={e.id} titulo={`${e.cajero || 'Sin cajero'} → ${e.entrega_a}`} monto={monto}
-              detalle={`Cerró ${cuando(e.cerrado)}${e.queda ? ` · dejó ${pesos(e.queda)} en la caja` : ''}`}>
+              detalle={`Cerró ${cuando(e.cerrado)}${e.queda ? ` · dejó ${pesos(e.queda)} en la caja` : ''}${e.contado > e.esperado ? ` · incluye ${pesos(e.contado - e.esperado)} que sobró, aparte` : ''}`}>
               {boton('Recibí todo', url, { monto }, 'ng-primario')}
               <button type="button" className="ng-boton" onClick={() => setPregunta({ tipo: 'entrega', x: { ...e, monto }, url })}>Recibí otra cantidad</button>
             </Fila>

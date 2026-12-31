@@ -1,10 +1,10 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import '@fontsource-variable/bricolage-grotesque';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/playfair-display';
 import './panel.css';
 import { Armchair, Banknote, ChartColumn, ChefHat, ClipboardList, House, LayoutList, Package, QrCode, Receipt, Settings, Smartphone, Users, UtensilsCrossed, Wallet } from 'lucide-react';
-import { api, suave, useConsulta } from './comun.jsx';
+import { api, pesos, suave, useAviso, useConsulta } from './comun.jsx';
 import Cocina from './Cocina.jsx';
 import Caja from './Caja.jsx';
 import { Ajustes, Categorias, Menu, Principal, Qr, Usuarios } from './Admin.jsx';
@@ -44,8 +44,19 @@ const ROL = { caja: 'Admin', cajero: 'Cajero', mesero: 'Mesero', cocina: 'Cocina
 /** Menú del personal; de paso comprueba cada pocos segundos que el sistema responda. */
 function Marco({ s, items, actual, children }) {
   const [d, , error] = useConsulta(s.rol === 'caja' ? '/api/admin/nuevos' : '/api/sesion', true);
+  const [aviso, avisar] = useAviso();
+  const conocidos = useRef(null);
+  const descuadres = d?.descuadres;
+  useEffect(() => {  // avisa en cualquier pantalla apenas un cajero cierra con dinero de más o de menos
+    if (!descuadres) return;
+    const nuevo = conocidos.current && descuadres.find(x => !conocidos.current.has(x.id));
+    conocidos.current = new Set(descuadres.map(x => x.id));
+    if (!nuevo) return;
+    const texto = (n, donde) => n && `${n < 0 ? 'faltan' : 'sobran'} ${pesos(Math.abs(n))} ${donde}`;
+    avisar(`${nuevo.cajero} cerró la caja: ${[texto(nuevo.diferencia, 'en efectivo'), texto(nuevo.diferencia_banco, 'en el banco')].filter(Boolean).join(' y ')}`, true);
+  }, [descuadres]);
   const salir = () => api('/api/salir', {}).then(() => location.assign('/'), e => alert(e.message));
-  return <Panel negocio={s.negocio} rol={ROL[s.rol]} persona={s.persona} items={items} actual={actual} nuevos={d?.nuevos ?? 0} enLinea={!error} salir={salir}>{children}</Panel>;
+  return <Panel negocio={s.negocio} rol={ROL[s.rol]} persona={s.persona} items={items} actual={actual} nuevos={d?.nuevos ?? 0} descuadres={descuadres?.length ?? 0} enLinea={!error} salir={salir}>{aviso}{children}</Panel>;
 }
 
 function Entrar({ negocio, alEntrar }) {

@@ -108,6 +108,7 @@ COLUMNAS = [("platos", "chef", "INTEGER NOT NULL DEFAULT 0"), ("platos", "alerge
             ("cajeros", "base", "INTEGER"), ("turnos", "base_asignada", "INTEGER"),  # lo que el dueño dice que entregó
             ("turnos", "mesas_sin_cobrar", "TEXT"), ("turnos", "entrega_a", "TEXT"), ("turnos", "queda", "INTEGER"),
             ("turnos", "recibido", "INTEGER"), ("turnos", "recibido_en", "TEXT"),
+            ("turnos", "descuadre_visto", "TEXT"),  # el dueño ya se enteró de que faltó o sobró
             ("turnos", "resuelto_falta", "INTEGER"), ("turnos", "resuelto_banco", "INTEGER"),  # cuánto quedó resuelto: lo nuevo se suma aparte
             ("pedidos", "anulado_por", "TEXT"), ("pedidos", "anulado_motivo", "TEXT"), ("pedidos", "anulado_en", "TEXT"),
             ("pedidos", "empezado", "TEXT"), ("pedidos", "listo_en", "TEXT"), ("pedidos", "entregado_en", "TEXT")]
@@ -992,7 +993,7 @@ def api_inicio():
 @requiere("caja")
 def api_nuevos():
     """Contador rojo del menú lateral: pedidos que la cocina no ha empezado."""
-    return jsonify(nuevos=db().execute("SELECT COUNT(*) FROM pedidos WHERE estado='nuevo'").fetchone()[0])
+    return jsonify(nuevos=db().execute("SELECT COUNT(*) FROM pedidos WHERE estado='nuevo'").fetchone()[0], descuadres=descuadres())
 
 
 @app.get("/api/admin/pedidos")
@@ -1568,6 +1569,8 @@ def api_cerrar_caja():
     queda = entero(d.get("queda", 0), 0, 10**9, "dinero que queda en la caja")
     if queda > contado:
         raise Error("No puede quedar en la caja más dinero del que contaste")
+    if queda > esperado:
+        raise Error("Lo que sobra se deja aparte, no en la caja")
     entrega = texto(d, "entrega_a", 60, False) or "No dijo"
     # Se puede cerrar con mesas sin pagar (las cobra otro cajero), pero sabiéndolo y dejando registro.
     abiertas = [(x["nombre"], total_cuenta(x["id"])) for x in db().execute(
@@ -1730,6 +1733,13 @@ def diferencia_banco(t):
     return 0 if t["transf_contado"] is None else t["transf_contado"] - (t["transferencias"] or 0)
 
 
+def sobras_y_faltas(cierres):
+    """Lo que sobró y lo que faltó van por separado: un sobrante de un cierre no tapa el faltante de otro."""
+    efectivo, banco = [diferencia_cierre(t) for t in cierres], [diferencia_banco(t) for t in cierres]
+    return {"falta": sum(-d for d in efectivo if d < 0), "sobra": sum(d for d in efectivo if d > 0),
+            "falta_banco": sum(-d for d in banco if d < 0), "sobra_banco": sum(d for d in banco if d > 0)}
+
+
 def sin_contar(t):
     """Dinero de un cierre que nadie contó (el dueño lo resolvió a distancia). No es lo mismo que cuadrar."""
     return ((t["esperado"] or 0) if t["contado"] is None else 0) + ((t["transferencias"] or 0) if t["transf_contado"] is None else 0)
@@ -1740,6 +1750,24 @@ def rechazos(tid):
     return (db().execute("SELECT COALESCE(SUM(pa.monto),0) FROM pagos pa JOIN cuentas c ON c.id=pa.cuenta_id "
                          "WHERE c.turno_id=? AND pa.metodo='Transferencia' AND pa.visto_bueno=0", (tid,)).fetchone()[0],
             db().execute("SELECT COALESCE(SUM(monto),0) FROM dinero WHERE turno_id=? AND tipo='gasto' AND visto_bueno=0", (tid,)).fetchone()[0])
+
+
+def descuadres():
+    """Cierres donde faltó o sobró dinero y el dueño todavía no ha dicho que se enteró."""
+    return [{"id": t["id"], "cajero": t["nombre"] or t["cerro"] or "Sin cajero", "cerrado": t["cerrado"], "esperado": t["esperado"], "contado": t["contado"],
+             "diferencia": diferencia_cierre(t), "diferencia_banco": diferencia_banco(t),
+             "recaudo": db().execute("SELECT COALESCE(SUM(pa.monto),0) FROM pagos pa JOIN cuentas c ON c.id=pa.cuenta_id WHERE c.turno_id=?", (t["id"],)).fetchone()[0]}
+            for t in db().execute(
+                "SELECT t.*, c.nombre FROM turnos t LEFT JOIN cajeros c ON c.id=t.cajero_id WHERE t.cerrado IS NOT NULL AND t.descuadre_visto IS NULL "
+                "AND t.resuelto IS NULL AND (t.contado<>t.esperado OR t.transf_contado<>COALESCE(t.transferencias,0)) ORDER BY t.id DESC").fetchall()]
+
+
+@app.post("/api/admin/turno/<int:tid>/enterado")
+@requiere("caja")
+@transaccion
+def api_enterado(tid):
+    db().execute("UPDATE turnos SET descuadre_visto=? WHERE id=? AND cerrado IS NOT NULL AND descuadre_visto IS NULL", (ahora(), tid))
+    return jsonify(ok=True)
 
 
 @app.get("/api/admin/control")
@@ -1756,7 +1784,8 @@ def api_control():
     return jsonify(
         transferencias=lista(transf + "pa.visto_bueno IS NULL ORDER BY c.cerrada DESC"),
         gastos=lista(gastos + "d.visto_bueno IS NULL ORDER BY d.id DESC"),
-        entregas=lista("SELECT t.id, t.cerrado, t.contado, t.queda, t.entrega_a, COALESCE(c.nombre, t.cerro) AS cajero FROM turnos t LEFT JOIN cajeros c ON c.id=t.cajero_id "
+        descuadres=descuadres(),
+        entregas=lista("SELECT t.id, t.cerrado, t.contado, t.esperado, t.queda, t.entrega_a, COALESCE(c.nombre, t.cerro) AS cajero FROM turnos t LEFT JOIN cajeros c ON c.id=t.cajero_id "
                        "WHERE t.cerrado IS NOT NULL AND t.entrega_a IS NOT NULL AND t.recibido IS NULL AND t.contado>COALESCE(t.queda,0) ORDER BY t.id DESC"),
         no_llegaron=lista(transf + "pa.visto_bueno=0 ORDER BY c.cerrada DESC"),
         rechazados=lista(gastos + "d.visto_bueno=0 ORDER BY d.id DESC"),
@@ -1873,7 +1902,7 @@ def api_consolidado():
         key = "none" if cid is None else str(cid)
         if key not in por_cajero:
             por_cajero[key] = {"cajero_id": cid, "nombre": c["cajero_nombre"] or nombre_cajero_turno(cid, nombres),
-                               "ventas": 0, "efectivo": 0, "transferencias": 0, "tarjetas": 0, "propinas": 0, "diferencia": 0, "diferencia_banco": 0, "sin_contar": 0, "cierres": 0,
+                               "ventas": 0, "efectivo": 0, "transferencias": 0, "tarjetas": 0, "propinas": 0, "diferencia": 0, "diferencia_banco": 0, "sin_contar": 0, "cierres": 0, **sobras_y_faltas([]),
                                "cuentas": 0, "con_propina": 0, "no_llegaron": 0, "rechazados": 0}
         fila = por_cajero[key]
         fila["ventas"] += c["total"] or 0
@@ -1888,7 +1917,7 @@ def api_consolidado():
         key = "none" if cid is None else str(cid)
         if key not in por_cajero:
             por_cajero[key] = {"cajero_id": cid, "nombre": x["cajero_nombre"] or nombre_cajero_turno(cid, nombres),
-                               "ventas": 0, "efectivo": 0, "transferencias": 0, "tarjetas": 0, "propinas": 0, "diferencia": 0, "diferencia_banco": 0, "sin_contar": 0, "cierres": 0,
+                               "ventas": 0, "efectivo": 0, "transferencias": 0, "tarjetas": 0, "propinas": 0, "diferencia": 0, "diferencia_banco": 0, "sin_contar": 0, "cierres": 0, **sobras_y_faltas([]),
                                "cuentas": 0, "con_propina": 0, "no_llegaron": 0, "rechazados": 0}
         if x["metodo"] == "Efectivo":
             por_cajero[key]["efectivo"] += x["monto"] or 0
@@ -1904,12 +1933,14 @@ def api_consolidado():
         key = "none" if t["cajero_id"] is None else str(t["cajero_id"])
         if key not in por_cajero:
             por_cajero[key] = {"cajero_id": t["cajero_id"], "nombre": t["cajero_nombre"] or nombre_cajero_turno(t["cajero_id"], nombres),
-                               "ventas": 0, "efectivo": 0, "transferencias": 0, "tarjetas": 0, "propinas": 0, "diferencia": 0, "diferencia_banco": 0, "sin_contar": 0, "cierres": 0,
+                               "ventas": 0, "efectivo": 0, "transferencias": 0, "tarjetas": 0, "propinas": 0, "diferencia": 0, "diferencia_banco": 0, "sin_contar": 0, "cierres": 0, **sobras_y_faltas([]),
                                "cuentas": 0, "con_propina": 0, "no_llegaron": 0, "rechazados": 0}
         dif = diferencia_cierre(t)
         por_cajero[key]["diferencia"] += dif
         por_cajero[key]["diferencia_banco"] += diferencia_banco(t)
         por_cajero[key]["sin_contar"] += sin_contar(t)
+        for k, v in sobras_y_faltas([t]).items():
+            por_cajero[key][k] += v
         t["no_llegaron"], t["rechazados"] = rechazos(t["id"])
         por_cajero[key]["no_llegaron"] += t["no_llegaron"]
         por_cajero[key]["rechazados"] += t["rechazados"]
@@ -1935,7 +1966,8 @@ def api_consolidado():
         total={"ventas": ventas, "efectivo": efectivo, "transferencias": transferencias, "tarjetas": tarjetas,
                "propinas": propinas, "costo_platos": costo_platos, "platos_sin_costo": platos_sin_costo, "gastos_caja": gastos_caja,
                "gastos_fijos": gastos_fijos, "ganancia": ganancia, "diferencia": diferencia,
-               "diferencia_banco": sum(diferencia_banco(t) for t in cierres), "sin_contar": sum(sin_contar(t) for t in cierres)},
+               "diferencia_banco": sum(diferencia_banco(t) for t in cierres), "sin_contar": sum(sin_contar(t) for t in cierres),
+               **sobras_y_faltas(cierres)},
         cajeros=sorted(por_cajero.values(), key=lambda x: (-x["ventas"], x["nombre"])),
         abiertas=abiertas,
         cancelados=pedidos_con_items(

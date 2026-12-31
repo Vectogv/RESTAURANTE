@@ -631,6 +631,23 @@ class Pruebas(unittest.TestCase):
         caj.post(ruta + "cerrar", json={"contado": 30000, "mesas_avisadas": True})
         self.assertEqual([e["entrega_a"] for e in control()["entregas"] if e["id"] == tid], ["No dijo"])
 
+    def test_descuadre_avisa(self):
+        caj, dueno = self.nuevo_cajero("Descuadre"), self.caja
+        mios = lambda: [x for x in dueno.get("/api/admin/nuevos").json["descuadres"] if x["cajero"] == "Descuadre"]
+        def turno(contado, **extra):
+            caj.post("/api/admin/efectivo/abrir", json={"base": 50000})
+            return caj.post("/api/admin/efectivo/cerrar", json={"contado": contado, "mesas_avisadas": True, **extra}).status_code
+        self.assertEqual((turno(50000), mios()), (200, []))  # si cuadra no molesta
+        self.assertEqual(turno(60000, queda=55000), 400)  # lo que sobra no se queda en la caja
+        self.assertEqual(turno(60000, queda=50000), 200)
+        self.assertEqual(turno(45000), 200)
+        self.assertEqual([(x["diferencia"], x["recaudo"]) for x in mios()], [(-5000, 0), (10000, 0)])
+        self.assertEqual(caj.post(f"/api/admin/turno/{mios()[0]['id']}/enterado", json={}).status_code, 403)
+        self.assertEqual(dueno.post(f"/api/admin/turno/{mios()[0]['id']}/enterado", json={}).status_code, 200)
+        self.assertEqual([x["diferencia"] for x in mios()], [10000])
+        c = [x for x in dueno.get("/api/admin/consolidado?periodo=dia").json["cajeros"] if x["nombre"] == "Descuadre"][0]
+        self.assertEqual((c["falta"], c["sobra"], c["falta_banco"], c["sobra_banco"], c["diferencia"]), (5000, 10000, 0, 0, 5000))  # uno no tapa al otro
+
     def test_costos_no_cambian_el_pasado(self):
         caj, dueno = self.nuevo_cajero("Costos"), self.caja
         caj.post("/api/admin/efectivo/abrir", json={"base": 0})
