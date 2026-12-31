@@ -648,6 +648,15 @@ class Pruebas(unittest.TestCase):
         c = [x for x in dueno.get("/api/admin/consolidado?periodo=dia").json["cajeros"] if x["nombre"] == "Descuadre"][0]
         self.assertEqual((c["falta"], c["sobra"], c["falta_banco"], c["sobra_banco"], c["diferencia"]), (5000, 10000, 0, 0, 5000))  # uno no tapa al otro
 
+    def test_envio_sin_respuesta(self):
+        mesas = self.caja.get("/api/caja").json["mesas"]
+        una, otra = mesas[0]["token"], mesas[1]["token"]
+        plato = [p for p in self.caja.get(f"/api/mesa/{una}").json["platos"] if p["disponible"]][0]["id"]
+        self.assertIsNone(self.caja.get(f"/api/mesa/{una}/envio/perdido1").json["pedido"])
+        pid = self.caja.post(f"/api/mesa/{una}/pedido", json={"clave": "perdido1", "items": [{"plato": plato, "cantidad": 1, "nota": ""}]}).json["pedido"]
+        self.assertEqual(self.caja.get(f"/api/mesa/{una}/envio/perdido1").json["pedido"], pid)
+        self.assertIsNone(self.caja.get(f"/api/mesa/{otra}/envio/perdido1").json["pedido"])  # otra mesa no se entera
+
     def test_costos_no_cambian_el_pasado(self):
         caj, dueno = self.nuevo_cajero("Costos"), self.caja
         caj.post("/api/admin/efectivo/abrir", json={"base": 0})

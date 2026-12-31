@@ -43,7 +43,7 @@ export async function api(url, cuerpo) {
   const marca = envio && (previo && Date.now() - previo.a < 180000 ? previo.marca : marcaNueva());
   if (envio) sinRespuesta.set(envio, { marca, a: previo?.marca === marca ? previo.a : Date.now() });
   try {
-    r = await fetch(url, cuerpo === undefined ? {} : {
+    r = await fetch(url, cuerpo === undefined ? { signal: AbortSignal.timeout?.(25000) } : {
       method: 'POST', headers: { 'Content-Type': foto ? 'image/jpeg' : 'application/json', ...(marca && { 'X-Envio': marca }) },
       body: foto ? cuerpo : JSON.stringify(cuerpo),
     });

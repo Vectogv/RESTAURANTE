@@ -55,6 +55,26 @@ function leerFavoritos(clave) {
   }
 }
 
+/** Lo que queda en el celular por si la señal falla. Nunca se guardan los pedidos ni la cuenta de la mesa. */
+function leer(caja, clave, horas) {
+  try {
+    const d = JSON.parse(caja().getItem(clave));
+    return d && Date.now() - d.a < horas * 3600000 ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+function guardar(caja, clave, d) {
+  try {
+    if (d) caja().setItem(clave, JSON.stringify({ ...d, a: Date.now() }));
+    else caja().removeItem(clave);
+  } catch { /* sin espacio o navegación privada: solo se pierde la copia */ }
+}
+
+const enCelular = () => localStorage;
+const enPestana = () => sessionStorage;
+
 function movimiento() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ? 'instant'
@@ -760,16 +780,24 @@ function Revision({
 
 function Mesa({ token, volver }) {
   const url = `/api/mesa/${encodeURIComponent(token)}`;
-  const [datos, recargar, errorConsulta] = useConsulta(url, true);
+  const [alDia, recargar, errorConsulta] = useConsulta(url, true);
+  const claveCarta = `carta:copia:${token}`;
+  const claveCarrito = `carta:carrito:${token}`;
+  const [copia] = useState(() => leer(enCelular, claveCarta, 72));
+  const [previo] = useState(() => volver ? null : leer(enPestana, claveCarrito, 1));
+  const datos = alDia ?? copia;
+  const [lento, setLento] = useState(false);
   const [aviso, avisar] = useAviso();
   const [ruta, setRuta] = useState(null);
-  const [carrito, setCarrito] = useState([]);
+  const [carrito, setCarrito] = useState(previo?.carrito ?? []);
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState('');
   const [confirmado, setConfirmado] = useState(null);
 
-  const clave = useRef(null);
+  const clave = useRef(previo?.clave ?? null);
   const bloqueo = useRef(false);
+  const llego = useRef(false);
+  const dudoso = useRef(previo?.dudoso ?? null);  // envío que se quedó sin respuesta: quizá sí llegó
   const secciones = useRef(new Map());
   const botonesPlatos = useRef(new Map());
   const botonRevision = useRef(null);
@@ -912,8 +940,58 @@ function Mesa({ token, volver }) {
     mostrar(nueva);
   }
 
+  useEffect(() => {
+    if (alDia) {
+      setLento(false);
+      guardar(enCelular, claveCarta, { negocio: alDia.negocio, mesa: alDia.mesa, platos: alDia.platos });
+      return;
+    }
+    const reloj = setTimeout(() => setLento(true), 2500);
+    return () => clearTimeout(reloj);
+  }, [alDia, claveCarta]);
+
+  useEffect(() => {
+    if (errorConsulta?.codigo === 404) guardar(enCelular, claveCarta, null);
+  }, [errorConsulta, claveCarta]);
+
+  const guardarCarrito = () => volver || guardar(enPestana, claveCarrito, carrito.length ? { carrito, clave: clave.current, dudoso: dudoso.current } : null);
+  useEffect(() => { guardarCarrito(); }, [carrito]);
+
+  /** Antes de volver a enviar se pregunta si el envío anterior llegó: así un pedido nunca sale dos veces. */
+  async function yaLlego() {
+    if (!dudoso.current) return false;
+    const { pedido } = await api(`${url}/envio/${dudoso.current}`);
+    dudoso.current = null;
+    if (!pedido) { guardarCarrito(); return false; }
+    clave.current = null;
+    setCarrito([]);
+    setErrorEnvio('');
+    establecerRaiz({ vista: 'cuenta' });
+    avisar('Tu pedido sí había llegado. Si quieres algo más, pídelo aparte.');
+    return true;
+  }
+
+  useEffect(() => {
+    if (alDia && !bloqueo.current) yaLlego().catch(() => {});  // sin señal: se vuelve a preguntar con los próximos datos
+  }, [alDia]);
+
+  useEffect(() => {  // la carta abierta pasa a quedar guardada completa
+    if (!alDia || volver || !navigator.serviceWorker) return;
+    const reloj = setTimeout(async () => {
+      const { active } = await navigator.serviceWorker.ready;
+      const partes = performance.getEntriesByType('resource').map(r => r.name).filter(n => n.startsWith(`${location.origin}/assets/`));
+      active?.postMessage({ tipo: 'guardar', pagina: location.pathname, partes: [...new Set(partes)] });
+    }, 2000);
+    return () => clearTimeout(reloj);
+  }, [Boolean(alDia)]);
+
   useLayoutEffect(() => {
-    if (!datos || rutaActual.current) return;
+    if (!datos) return;
+    // La copia no trae pedidos: si al llegar los datos la mesa ya tenía, y no ha tocado nada, se muestra su cuenta.
+    const acabaDeLlegar = alDia && !llego.current;
+    if (alDia) llego.current = true;
+    const sinTocar = rutaActual.current?.inicial && rutaActual.current.vista === 'inicio';
+    if (rutaActual.current && !(sinTocar && acabaDeLlegar && hayPedidos)) return;
 
     if (!sesion.current) {
       sesion.current = `${Date.now()}-${performance.now()}-${token}`;
@@ -1104,7 +1182,7 @@ function Mesa({ token, volver }) {
   }
 
   function invalidarEnvio() {
-    clave.current = null;
+    clave.current = crearClave();
     setErrorEnvio('');
   }
 
@@ -1175,7 +1253,11 @@ function Mesa({ token, volver }) {
     setErrorEnvio('');
 
     try {
+      if (!alDia) throw new Error('La señal está débil y todavía no pudimos confirmar precios. Tu pedido sigue aquí: intenta de nuevo en un momento.');
+      if (await yaLlego()) return;
       if (!clave.current) clave.current = crearClave();
+      dudoso.current = clave.current;
+      guardarCarrito();
 
       const items = lineas.map(linea => ({
         plato: linea.id,
@@ -1206,6 +1288,7 @@ function Mesa({ token, volver }) {
       };
 
       clave.current = null;
+      dudoso.current = null;
       setConfirmado({
         id,
         pedido,
@@ -1221,6 +1304,8 @@ function Mesa({ token, volver }) {
         );
       });
     } catch (error) {
+      if (error.codigo && error.codigo < 500) dudoso.current = null;  // el servidor sí contestó: no se guardó
+      guardarCarrito();
       setErrorEnvio(
         error.message || 'No pudimos enviar tu pedido. Intenta de nuevo.',
       );
@@ -1278,9 +1363,11 @@ function Mesa({ token, volver }) {
         />
       )}
 
-      {errorConsulta && (
+      {(errorConsulta || (!alDia && lento)) && (
         <div className="c-error c-advertencia" role="status">
-          {errorConsulta.message} Seguiremos intentando actualizar tu mesa.
+          {alDia
+            ? `${errorConsulta.message} Seguiremos intentando actualizar tu mesa.`
+            : 'La señal está débil. Mira la carta mientras confirmamos precios y platos disponibles.'}
         </div>
       )}
 

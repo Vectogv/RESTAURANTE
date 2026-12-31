@@ -526,6 +526,14 @@ def api_mesa(token):
                    total=total_cuenta(c["id"]) if c else 0)
 
 
+@app.get("/api/mesa/<token>/envio/<clave>")
+def api_envio(token, clave):
+    """Para cuando el celular mandó el pedido y se quedó sin respuesta: dice si sí llegó."""
+    m = mesa_por_token(token)
+    p = db().execute("SELECT p.id FROM pedidos p JOIN cuentas c ON c.id=p.cuenta_id WHERE p.clave=? AND c.mesa_id=?", (clave, m["id"])).fetchone()
+    return jsonify(pedido=p["id"] if p else None)
+
+
 @app.post("/api/mesa/<token>/pedido")
 @transaccion
 def api_pedir(token):
