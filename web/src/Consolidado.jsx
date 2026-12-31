@@ -137,41 +137,30 @@ function Cuadre({ de: c }) {
   );
 }
 
-function FechaHora({ valor }) {
-  if (!valor) return <span className="fc-vacio">–</span>;
-
+/** Lo que debía haber contra lo que hubo. El resultado va en una franja de color para verlo de lejos. */
+function Cuenta({ icono: Icono, titulo, debia, hubo, esperado, contado }) {
+  const dif = esperado == null || contado == null ? null : contado - esperado;
+  const clase = dif == null ? 'nada' : dif < 0 ? 'falta' : dif > 0 ? 'sobra' : 'cuadra';
+  const Senal = dif === 0 ? CircleCheck : CircleAlert;
   return (
-    <time className="ng-fecha" dateTime={valor.replace(' ', 'T')}>
-      <strong>{valor.slice(11, 16)}</strong>
-      <span>{fechaCorta(valor)}</span>
-    </time>
+    <section className="ng-cuenta">
+      <h4><Icono size={17} aria-hidden="true" />{titulo}</h4>
+      <dl className="ng-lineas">
+        <div><dt>{debia}</dt><dd>{dinero(esperado)}</dd></div>
+        <div><dt>{hubo}</dt><dd>{contado == null ? 'Sin contar' : dinero(contado)}</dd></div>
+      </dl>
+      <p className={`ng-franja ng-franja-${clase}`}>
+        <Senal size={17} aria-hidden="true" />
+        {dif == null ? 'Nadie lo contó' : dif === 0 ? 'Cuadra' : <><span>{dif < 0 ? 'Faltan' : 'Sobran'}</span><strong>{dinero(Math.abs(dif))}</strong></>}
+      </p>
+    </section>
   );
 }
 
-function Comparacion({ esperado, contado, banco = false }) {
-  return (
-    <div className="fc-comparacion">
-      <div>
-        <span>{banco ? 'Registradas' : 'Esperado'}</span>
-        <strong>{dinero(esperado)}</strong>
-      </div>
-      <div>
-        <span>{banco ? 'Recibido en el banco' : 'Contado'}</span>
-        <strong>{dinero(contado)}</strong>
-      </div>
-      <div className="fc-comparacion-resultado">
-        <span>Resultado</span>
-        <Diferencia
-          valor={
-            esperado == null || contado == null
-              ? null
-              : contado - esperado
-          }
-        />
-      </div>
-    </div>
-  );
-}
+const turno = c => {
+  const [dia, fin] = [fechaCorta(c.abierto), fechaCorta(c.cerrado)];
+  return `${dia} · ${c.abierto.slice(11, 16)} a ${c.cerrado.slice(11, 16)}${fin === dia ? '' : ` del ${fin}`}`;
+};
 
 function Seccion({ icono: Icono, titulo, cantidad, ayuda, children }) {
   return (
@@ -437,90 +426,58 @@ function CajasAbiertas({ abiertas, recargar }) {
   );
 }
 
+function Cierre({ c }) {
+  const entregado = c.entrega_a && c.contado != null ? c.contado - (c.queda || 0) : null;
+  const datos = [
+    ['Base inicial', dinero(c.base), <BaseDistinta base={c.base} asignada={c.base_asignada} />],
+    c.retiros > 0 && ['Tus retiros', dinero(c.retiros)],
+    entregado != null && [`Entregó a ${c.entrega_a}`, dinero(entregado),
+      c.recibido != null && c.recibido !== entregado && <span className="fc-campo-ayuda fc-negativo">Tú recibiste {dinero(c.recibido)}</span>],
+    entregado != null && ['Quedó en la caja', dinero(c.queda || 0)],
+    c.propinas > 0 && ['Propinas (no son venta)', dinero(c.propinas)]
+  ].filter(Boolean);
+  return (
+    <li className="ng-cierre">
+      <header>
+        <div>
+          <h3>{c.cajero || 'Sin nombre'}</h3>
+          <span>{turno(c)}</span>
+        </div>
+        <div>
+          <strong>{dinero(c.total_ventas)}</strong>
+          <span>Total de ventas</span>
+        </div>
+      </header>
+
+      <div className="ng-cuentas">
+        <Cuenta icono={Banknote} titulo="Efectivo en caja" debia="Esperado" hubo="Contado" esperado={c.esperado} contado={c.contado} />
+        <Cuenta icono={Landmark} titulo="Transferencias al banco" debia="Registradas" hubo="Recibidas" esperado={c.transferencias} contado={c.transf_contado} />
+      </div>
+
+      {c.mesas_sin_cobrar && <p className="ng-resuelto fc-negativo">Cerró con mesas sin cobrar: {c.mesas_sin_cobrar}</p>}
+      {c.resuelto_motivo && (
+        <p className="ng-resuelto">
+          <strong>Resuelto por el dueño</strong>
+          {c.contado == null && ' (caja cerrada sin contar)'}: {c.resuelto_motivo}
+        </p>
+      )}
+
+      <dl className="ng-datos">
+        {datos.map(([nombre, valor, nota]) => (
+          <div key={nombre}><dt>{nombre}</dt><dd>{valor}{nota}</dd></div>
+        ))}
+      </dl>
+    </li>
+  );
+}
+
 function Cierres({ cierres }) {
   return (
-    <Seccion icono={History} titulo="Cierres del periodo" cantidad={cierres.length}>
-      {cierres.length === 0 ? (
-        <p className="ng-vacio">No se cerraron cajas en este periodo.</p>
-      ) : (
-        <table className="ng-tabla ng-cierres" aria-label="Detalle de los cierres">
-          <thead>
-            <tr>
-              <th scope="col">Cajero y turno</th>
-              <th scope="col">Efectivo en caja</th>
-              <th scope="col">Transferencias al banco</th>
-              <th scope="col">Total de ventas</th>
-            </tr>
-          </thead>
-          <tbody>
-            {cierres.map(c => (
-              <tr key={c.id}>
-                <td data-label="Cajero y turno">
-                  <div className="ng-turno">
-                    <strong>{c.cajero || 'Sin nombre'}</strong>
-                    <div>
-                      <span>Apertura</span>
-                      <FechaHora valor={c.abierto} />
-                    </div>
-                    <div>
-                      <span>Cierre</span>
-                      <FechaHora valor={c.cerrado} />
-                    </div>
-                    <div>
-                      <span>Base</span>
-                      <strong>{dinero(c.base)}</strong>
-                      <BaseDistinta base={c.base} asignada={c.base_asignada} />
-                    </div>
-                    {c.retiros > 0 && (
-                      <div>
-                        <span>Tus retiros</span>
-                        <strong>{dinero(c.retiros)}</strong>
-                      </div>
-                    )}
-                    {c.entrega_a && c.contado != null && (
-                      <div>
-                        <span>Entregó a {c.entrega_a}</span>
-                        <strong>{dinero(c.contado - (c.queda || 0))}</strong>
-                        {c.recibido != null && c.recibido !== c.contado - (c.queda || 0) && (
-                          <span className="fc-campo-ayuda fc-negativo">Tú recibiste {dinero(c.recibido)}</span>
-                        )}
-                        {c.queda > 0 && <span className="fc-campo-ayuda">Quedaron {dinero(c.queda)} en la caja</span>}
-                      </div>
-                    )}
-                    {c.mesas_sin_cobrar && (
-                      <p className="ng-resuelto fc-negativo">Cerró con mesas sin cobrar: {c.mesas_sin_cobrar}</p>
-                    )}
-                    {c.resuelto_motivo && (
-                      <p className="ng-resuelto">
-                        <strong>Resuelto por el dueño</strong>
-                        {c.contado == null && ' (caja cerrada sin contar)'}: {c.resuelto_motivo}
-                      </p>
-                    )}
-                  </div>
-                </td>
-                <td data-label="Efectivo en caja">
-                  <Comparacion esperado={c.esperado} contado={c.contado} />
-                </td>
-                <td data-label="Transferencias al banco">
-                  <Comparacion
-                    banco
-                    esperado={c.transferencias}
-                    contado={c.transf_contado}
-                  />
-                </td>
-                <td data-label="Total de ventas">
-                  <strong className="ng-oro">{dinero(c.total_ventas)}</strong>
-                  {c.propinas > 0 && (
-                    <span className="fc-campo-ayuda">
-                      + {dinero(c.propinas)} de propinas dentro del dinero recibido (no son venta)
-                    </span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+    <Seccion icono={History} titulo="Cierres del periodo" cantidad={cierres.length}
+      ayuda="Cómo entregó la caja cada cajero, del cierre más reciente al más antiguo.">
+      {cierres.length === 0
+        ? <p className="ng-vacio">No se cerraron cajas en este periodo.</p>
+        : <ul className="ng-cierres">{cierres.map(c => <Cierre c={c} key={c.id} />)}</ul>}
     </Seccion>
   );
 }

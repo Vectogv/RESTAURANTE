@@ -337,53 +337,6 @@
   border-top: 1px solid var(--fc-borde);
 }
 
-.panel .flujo.ng-pagina .ng-tabla {
-  width: 100%;
-  border: 0;
-  border-spacing: 0;
-  border-collapse: collapse;
-  table-layout: fixed;
-  color: var(--fc-texto);
-  font-size: 13px;
-  line-height: 1.5;
-  font-variant-numeric: tabular-nums;
-}
-
-.panel .flujo.ng-pagina .ng-tabla th,
-.panel .flujo.ng-pagina .ng-tabla td {
-  padding: 17px 12px;
-  border: 0;
-  border-top: 1px solid var(--fc-borde);
-  text-align: left;
-  vertical-align: top;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.panel .flujo.ng-pagina .ng-tabla th {
-  padding-block: 13px;
-  background: #1e2525;
-  color: #dce4e2;
-  font-weight: 650;
-}
-
-.panel .flujo.ng-pagina .ng-tabla th:first-child,
-.panel .flujo.ng-pagina .ng-tabla td:first-child {
-  padding-left: var(--ng-espacio);
-}
-
-.panel .flujo.ng-pagina .ng-tabla th:last-child,
-.panel .flujo.ng-pagina .ng-tabla td:last-child {
-  padding-right: var(--ng-espacio);
-  text-align: right;
-}
-
-.panel .flujo.ng-pagina .ng-tabla tbody tr:hover {
-  background: #ffffff03;
-}
-
-
-
 .panel .flujo.ng-pagina .ng-persona {
   display: grid;
   gap: 4px;
@@ -408,53 +361,6 @@
   border-top: 1px solid var(--fc-borde);
   color: #e2ebe8;
   font-size: 14px;
-}
-
-.panel .flujo.ng-pagina .ng-cierres th:first-child {
-  width: 24%;
-}
-
-.panel .flujo.ng-pagina .ng-cierres th:nth-child(2),
-.panel .flujo.ng-pagina .ng-cierres th:nth-child(3) {
-  width: 28%;
-}
-
-.panel .flujo.ng-pagina .ng-cierres th:last-child {
-  width: 20%;
-}
-
-.panel .flujo.ng-pagina .ng-cierres .ng-oro {
-  font-size: 15px;
-}
-
-.panel .flujo.ng-pagina .ng-turno {
-  display: grid;
-  gap: 8px;
-}
-
-.panel .flujo.ng-pagina .ng-turno > strong {
-  font-size: 15px;
-}
-
-.panel .flujo.ng-pagina .ng-turno > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 3px 8px;
-}
-
-.panel .flujo.ng-pagina .ng-turno > div > span,
-.panel .flujo.ng-pagina .ng-fecha span {
-  color: var(--fc-secundario);
-  font-size: 12px;
-}
-
-.panel .flujo.ng-pagina .ng-fecha {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 3px 6px;
 }
 
 .panel .flujo.ng-pagina .ng-abiertas {
@@ -949,10 +855,6 @@
 }
 
 @container flujo (max-width: 960px) {
-  .panel .flujo.ng-pagina .ng-tabla th,
-  .panel .flujo.ng-pagina .ng-tabla td {
-    padding-inline: 9px;
-  }
 
   .panel .flujo.ng-pagina .ng-indicador .fc-medio-titulo {
     gap: 9px;
@@ -970,121 +872,7 @@
 }
 
 @container flujo (max-width: 860px) {
-  .panel .flujo.ng-pagina .ng-tabla,
-  .panel .flujo.ng-pagina .ng-tabla tbody {
-    display: block;
-    width: 100%;
-    min-width: 0;
-  }
 
-  .panel .flujo.ng-pagina .ng-tabla thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .panel .flujo.ng-pagina .ng-tabla tbody {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-    padding: 0 var(--ng-espacio) var(--ng-espacio);
-  }
-
-  .panel .flujo.ng-pagina .ng-tabla tbody tr,
-  .panel .flujo.ng-pagina .ng-tabla tbody tr:hover {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px 20px;
-    min-width: 0;
-    padding: 16px;
-    background: #111716;
-    border: 1px solid #35413f;
-    border-radius: 12px;
-  }
-
-  .panel .flujo.ng-pagina .ng-tabla tbody tr td,
-  .panel .flujo.ng-pagina .ng-tabla tbody tr td:first-child,
-  .panel .flujo.ng-pagina .ng-tabla tbody tr td:last-child {
-    display: block;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    text-align: left;
-    font-size: 14px;
-  }
-
-  .panel .flujo.ng-pagina .ng-tabla td::before {
-    display: block;
-    margin-bottom: 6px;
-    content: attr(data-label);
-    color: var(--fc-secundario);
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.45;
-  }
-
-  .panel .flujo.ng-pagina .ng-tabla tbody tr td:first-child,
-  .panel .flujo.ng-pagina .ng-tabla tbody tr td:last-child {
-    grid-column: 1 / -1;
-  }
-
-  .panel .flujo.ng-pagina .ng-tabla tbody tr td:first-child {
-    padding-bottom: 14px;
-    border-bottom: 1px solid var(--fc-borde);
-  }
-
-  .panel .flujo.ng-pagina .ng-tabla tbody tr td:last-child {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 6px 12px;
-    padding-top: 14px;
-    border-top: 1px solid var(--fc-borde);
-  }
-
-  .panel .flujo.ng-pagina .ng-tabla td:last-child::before {
-    margin-bottom: 0;
-  }
-
-
-  .panel .flujo.ng-pagina .ng-cierres .ng-turno {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 15px;
-  }
-
-  .panel .flujo.ng-pagina .ng-cierres .ng-turno > strong,
-  .panel .flujo.ng-pagina .ng-cierres .ng-turno > div:last-child {
-    grid-column: 1 / -1;
-  }
-
-  .panel .flujo.ng-pagina .ng-cierres .ng-turno > div {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .panel .flujo.ng-pagina .ng-cierres .ng-turno > div:last-child {
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: 10px;
-  }
-
-  .panel .flujo.ng-pagina .ng-cierres .fc-comparacion > div {
-    flex-direction: row;
-    align-items: baseline;
-  }
-
-  .panel .flujo.ng-pagina .ng-cierres .fc-comparacion .fc-comparacion-resultado {
-    align-items: center;
-  }
-
-  .panel .flujo.ng-pagina .ng-cierres .ng-oro {
-    font-size: 18px;
-  }
 }
 
 @container flujo (max-width: 720px) {
@@ -1151,37 +939,6 @@
   .panel .flujo.ng-pagina .ng-categorias {
     grid-template-columns: minmax(0, 1fr);
     gap: 17px;
-  }
-
-  .panel .flujo.ng-pagina .ng-tabla tbody tr {
-    gap: 14px;
-    padding: 14px;
-  }
-
-  .panel .flujo.ng-pagina .ng-cierres tbody tr td:nth-child(2),
-  .panel .flujo.ng-pagina .ng-cierres tbody tr td:nth-child(3) {
-    grid-column: 1 / -1;
-  }
-
-  .panel .flujo.ng-pagina .ng-cierres tbody tr td:nth-child(3) {
-    padding-top: 14px;
-    border-top: 1px solid var(--fc-borde);
-  }
-
-  .panel .flujo.ng-pagina .ng-cierres td:nth-child(2)::before,
-  .panel .flujo.ng-pagina .ng-cierres td:nth-child(3)::before {
-    margin-bottom: 11px;
-    color: var(--fc-texto);
-    font-size: 14px;
-    font-weight: 700;
-  }
-
-  .panel .flujo.ng-pagina .ng-cierres .fc-comparacion > div > span:first-child {
-    font-size: 13px;
-  }
-
-  .panel .flujo.ng-pagina .ng-cierres .fc-comparacion strong {
-    font-size: 14px;
   }
 
   .panel .flujo.ng-pagina .ng-gasto {
@@ -1266,24 +1023,7 @@
     font-size: 14px;
   }
 
-
-
-
-  .panel .flujo.ng-pagina .ng-cierres .ng-turno {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .panel .flujo.ng-pagina .ng-cierres .ng-turno > div {
-    flex-direction: row;
-    justify-content: space-between;
-  }
-
-  .panel .flujo.ng-pagina .ng-cierres .ng-turno > div:last-child {
-    justify-content: space-between;
-  }
-
-  .panel .flujo.ng-pagina .ng-abiertas,
-  .panel .flujo.ng-pagina .ng-tabla tbody {
+  .panel .flujo.ng-pagina .ng-abiertas {
     padding-inline: 10px;
     padding-bottom: 10px;
   }
@@ -1440,12 +1180,6 @@
     justify-content: flex-start;
   }
 }
-
-.panel .flujo.ng-pagina .ng-tabla td .fc-campo-ayuda {
-  display: block;
-}
-
-
 
 /* Caja que cerró con dinero de más o de menos */
 .panel .flujo.ng-pagina .ng-alerta-caja {
@@ -1637,5 +1371,194 @@
 @media (max-width: 640px) {
   .panel .flujo.ng-pagina .ng-pie-tabla .ng-cuadre {
     flex-basis: 100%;
+  }
+}
+
+/* Un cierre: quién y cuánto, cómo cuadró, y a dónde fue el dinero */
+.panel .flujo.ng-pagina .ng-cierres {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0 var(--ng-espacio) var(--ng-espacio);
+  list-style: none;
+}
+
+.panel .flujo.ng-pagina .ng-cierre {
+  min-width: 0;
+  overflow: hidden;
+  background: #151d1b;
+  border: 1px solid #34443e;
+  border-radius: 12px;
+}
+
+.panel .flujo.ng-pagina .ng-cierre :is(h3, h4, p, dl, dd) {
+  margin: 0;
+}
+
+.panel .flujo.ng-pagina .ng-cierre > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 18px 20px;
+}
+
+.panel .flujo.ng-pagina .ng-cierre > header > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.panel .flujo.ng-pagina .ng-cierre > header > div:last-child {
+  flex: none;
+  justify-items: end;
+}
+
+.panel .flujo.ng-pagina .ng-cierre h3 {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.panel .flujo.ng-pagina .ng-cierre > header strong {
+  color: var(--fc-oro);
+  font-size: 20px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel .flujo.ng-pagina .ng-cierre :is(header span, .ng-lineas dt, .ng-datos dt) {
+  color: var(--fc-secundario);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel .flujo.ng-pagina .ng-cuentas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 0 20px 18px;
+}
+
+.panel .flujo.ng-pagina .ng-cuenta {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: #0f1514;
+  border-radius: 10px;
+}
+
+.panel .flujo.ng-pagina .ng-cuenta h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.panel .flujo.ng-pagina .ng-cuenta h4 svg {
+  color: var(--fc-secundario);
+}
+
+.panel .flujo.ng-pagina .ng-franja {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.panel .flujo.ng-pagina .ng-franja strong {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel .flujo.ng-pagina .ng-franja-cuadra {
+  color: #8fe6b0;
+  background: #17301f;
+}
+
+.panel .flujo.ng-pagina .ng-franja-sobra {
+  color: #ffd98a;
+  background: #392f1d;
+}
+
+.panel .flujo.ng-pagina .ng-franja-falta {
+  color: #ffaaa1;
+  background: #3c2022;
+}
+
+.panel .flujo.ng-pagina .ng-franja-nada {
+  color: #d5dfdc;
+  background: #222c29;
+}
+
+.panel .flujo.ng-pagina .ng-cierre > .ng-resuelto {
+  margin: 0 20px 16px;
+  padding: 10px 14px;
+}
+
+.panel .flujo.ng-pagina .ng-datos dd .fc-negativo {
+  color: var(--fc-rojo);
+}
+
+.panel .flujo.ng-pagina .ng-datos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 36px;
+  padding: 14px 20px;
+  border-top: 1px solid #2b3834;
+}
+
+.panel .flujo.ng-pagina .ng-datos > div {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+}
+
+.panel .flujo.ng-pagina .ng-datos dd {
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel .flujo.ng-pagina .ng-datos dd .fc-campo-ayuda {
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .panel .flujo.ng-pagina .ng-cierres {
+    padding-inline: 10px;
+  }
+
+  .panel .flujo.ng-pagina .ng-cierre > header {
+    padding: 16px 14px;
+  }
+
+  .panel .flujo.ng-pagina .ng-cuentas {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 0 14px 14px;
+  }
+
+  .panel .flujo.ng-pagina .ng-datos {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .panel .flujo.ng-pagina .ng-datos > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .panel .flujo.ng-pagina .ng-datos dd {
+    text-align: right;
+  }
+
+  .panel .flujo.ng-pagina .ng-cierre > .ng-resuelto {
+    margin-inline: 14px;
   }
 }
