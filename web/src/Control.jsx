@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CircleAlert, CircleCheck, ClipboardCheck, HandCoins, Landmark, Receipt, Undo2, XCircle } from 'lucide-react';
 import { api, CAMPO_PESOS, cuando, Dialogo, pesos } from './comun.jsx';
+import { usePaginas } from './Paginas.jsx';
 
 const plata = t => +String(t || '').replace(/\D/g, '');
 
@@ -28,12 +29,14 @@ function Pregunta({ titulo, texto, boton, enviar, cerrar, children }) {
 }
 
 function Grupo({ icono: Icono, titulo, ayuda, filas, children }) {
+  const [visibles, pie] = usePaginas(filas, 5, titulo);
   if (!filas.length) return null;
   return (
     <div className="ng-revisar">
       <h3><Icono size={18} aria-hidden="true" />{titulo} <span className="fc-contador">{filas.length}</span></h3>
       <p className="fc-ayuda">{ayuda}</p>
-      <ul>{filas.map(children)}</ul>
+      <ul>{visibles.map(children)}</ul>
+      {pie}
     </div>
   );
 }
@@ -92,6 +95,14 @@ export function PorRevisar({ control: [d, recargar, error] }) {
   const [ocupado, setOcupado] = useState('');
   const [fallo, setFallo] = useState('');
 
+  const transferencias = d?.transferencias || [];
+  const gastos = d?.gastos || [];
+  const entregas = d?.entregas || [];
+  const buenos = d ? [...d.llegaron.map(x => ({ ...x, que: 'transferencia' })), ...d.aprobados.map(x => ({ ...x, que: 'gasto' }))] : [];
+  const malos = d ? [...d.no_llegaron.map(x => ({ ...x, que: 'transferencia' })), ...d.rechazados.map(x => ({ ...x, que: 'gasto' }))] : [];
+  const [buenosVisibles, pieBuenos] = usePaginas(buenos, 10, 'buenos');
+  const [malosVisibles, pieMalos] = usePaginas(malos, 10, 'malos');
+
   if (!d) return error ? <p className="fc-panel ng-vacio" role="alert">{error.message}</p> : null;
 
   const guardar = async (url, cuerpo) => { await api(url, cuerpo); await recargar(); };
@@ -103,9 +114,7 @@ export function PorRevisar({ control: [d, recargar, error] }) {
   const boton = (texto, url, cuerpo, clase = '') =>
     <button type="button" className={`ng-boton ${clase}`} disabled={ocupado === url} onClick={() => directo(url, cuerpo)}>{texto}</button>;
   const cerrar = () => setPregunta(null);
-  const buenos = [...d.llegaron.map(x => ({ ...x, que: 'transferencia' })), ...d.aprobados.map(x => ({ ...x, que: 'gasto' }))];
-  const total = d.transferencias.length + d.gastos.length + d.entregas.length;
-  const malos = [...d.no_llegaron.map(x => ({ ...x, que: 'transferencia' })), ...d.rechazados.map(x => ({ ...x, que: 'gasto' }))];
+  const total = transferencias.length + gastos.length + entregas.length;
 
   return (
     <section className="fc-panel ng-seccion ng-control" aria-label="Por revisar">
@@ -118,7 +127,7 @@ export function PorRevisar({ control: [d, recargar, error] }) {
       {fallo && <p className="error" role="alert">{fallo}</p>}
       {total === 0 && <p className="ng-vacio"><CircleCheck size={18} aria-hidden="true" /> No tienes nada pendiente por revisar.</p>}
 
-      <Grupo icono={Landmark} titulo="Transferencias" ayuda="Búscalas en tu banco por la referencia." filas={d.transferencias}>
+      <Grupo icono={Landmark} titulo="Transferencias" ayuda="Búscalas en tu banco por la referencia." filas={transferencias}>
         {t => {
           const url = `/api/admin/control/transferencia/${t.id}`;
           return (
@@ -130,7 +139,7 @@ export function PorRevisar({ control: [d, recargar, error] }) {
         }}
       </Grupo>
 
-      <Grupo icono={Receipt} titulo="Gastos de caja" ayuda="El dinero ya salió de la caja. Aprueba el gasto o recházalo." filas={d.gastos}>
+      <Grupo icono={Receipt} titulo="Gastos de caja" ayuda="El dinero ya salió de la caja. Aprueba el gasto o recházalo." filas={gastos}>
         {g => {
           const url = `/api/admin/control/gasto/${g.id}`;
           return (
@@ -143,7 +152,7 @@ export function PorRevisar({ control: [d, recargar, error] }) {
         }}
       </Grupo>
 
-      <Grupo icono={HandCoins} titulo="Dinero entregado al cerrar" ayuda="Confirma cuánto recibiste de verdad." filas={d.entregas}>
+      <Grupo icono={HandCoins} titulo="Dinero entregado al cerrar" ayuda="Confirma cuánto recibiste de verdad." filas={entregas}>
         {e => {
           const url = `/api/admin/turno/${e.id}/recibido`;
           const monto = e.contado - (e.queda || 0);
@@ -161,7 +170,7 @@ export function PorRevisar({ control: [d, recargar, error] }) {
         <details className="ng-revisar ng-rechazados">
           <summary>Lo que rechazaste ({malos.length})</summary>
           <ul>
-            {malos.map(x => (
+            {malosVisibles.map(x => (
               <Fila key={x.que + x.id} monto={x.monto} titulo={x.que === 'gasto' ? x.motivo : `Ref. ${x.referencia || 'sin referencia'}`}
                 detalle={`${x.que === 'gasto' ? `Gasto rechazado: ${x.rechazo}` : 'No llegó al banco'} · ${cuando(x.creado || x.cerrada)} · ${x.cajero || 'Sin cajero'}`}>
                 <button type="button" className="ng-boton" disabled={!!ocupado} onClick={() => directo(`/api/admin/control/${x.que}/${x.id}`, { ok: true })}>
@@ -170,6 +179,7 @@ export function PorRevisar({ control: [d, recargar, error] }) {
               </Fila>
             ))}
           </ul>
+          {pieMalos}
         </details>
       )}
 
@@ -177,7 +187,7 @@ export function PorRevisar({ control: [d, recargar, error] }) {
         <details className="ng-revisar ng-rechazados">
           <summary>Lo último que aprobaste ({buenos.length})</summary>
           <ul>
-            {buenos.map(x => (
+            {buenosVisibles.map(x => (
               <Fila key={x.que + x.id} monto={x.monto} titulo={x.que === 'gasto' ? x.motivo : `Ref. ${x.referencia || 'sin referencia'}`}
                 detalle={`${x.que === 'gasto' ? 'Gasto aprobado' : 'Llegó al banco'} · ${cuando(x.creado || x.cerrada)} · ${x.cajero || 'Sin cajero'}`}>
                 <button type="button" className="ng-boton" disabled={!!ocupado} onClick={() => directo(`/api/admin/control/${x.que}/${x.id}`, { ok: null })}>
@@ -186,6 +196,7 @@ export function PorRevisar({ control: [d, recargar, error] }) {
               </Fila>
             ))}
           </ul>
+          {pieBuenos}
         </details>
       )}
 
@@ -237,6 +248,7 @@ export function BotonRetiro({ caja, alGuardar }) {
 }
 
 export function Cancelados({ pedidos }) {
+  const [visibles, pie] = usePaginas(pedidos, 10, 'cancelados');
   return (
     <section className="fc-panel ng-seccion" aria-label="Pedidos cancelados">
       <div className="fc-seccion-titulo">
@@ -249,13 +261,14 @@ export function Cancelados({ pedidos }) {
           <p className="ng-ayuda-seccion">Fíjate en los que ya estaban en preparación: la comida se hizo y no se cobró.</p>
           <div className="ng-revisar">
             <ul>
-              {pedidos.map(p => (
+              {visibles.map(p => (
                 <Fila key={p.id} titulo={`${p.mesa} · ${p.items.map(i => `${i.cantidad} ${i.nombre}`).join(', ')}`} monto={p.total}
                   detalle={`${cuando(p.anulado_en)} · ${p.anulado_por || 'Sin nombre'} · “${p.anulado_motivo || 'sin motivo'}”`}>
                   <span className={p.empezado ? 'ng-sin-recibo' : 'ng-suave'}>{p.empezado ? 'Ya en preparación' : 'Sin empezar'}</span>
                 </Fila>
               ))}
             </ul>
+            {pie}
           </div>
         </>
       )}

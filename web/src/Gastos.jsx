@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { usePaginas } from './Paginas.jsx';
 import {
   Camera,
   Check,
@@ -237,6 +238,7 @@ function ListaGastos({
   cambiarPago,
   quitar
 }) {
+  const [visibles, pie] = usePaginas(gastos, 10, gastos[0]?.mes);
   return (
     <section className={`fc-panel ng-seccion ${confirmar ? 'ng-confirmaciones' : ''}`}>
       <div className="fc-seccion-titulo">
@@ -259,100 +261,103 @@ function ListaGastos({
       {gastos.length === 0 ? (
         <p className="ng-vacio">No hay gastos confirmados en este mes.</p>
       ) : (
-        <ul className="ng-lista-gastos">
-          {gastos.map(g => (
-            <li key={g.id} className="ng-gasto">
-              <div className="ng-gasto-info">
-                <div className="ng-gasto-titulo">
-                  <h3>{g.descripcion}</h3>
-                  <EstadoGasto gasto={g} />
-                </div>
+        <>
+          <ul className="ng-lista-gastos">
+            {(confirmar ? gastos : visibles).map(g => (
+              <li key={g.id} className="ng-gasto">
+                <div className="ng-gasto-info">
+                  <div className="ng-gasto-titulo">
+                    <h3>{g.descripcion}</h3>
+                    <EstadoGasto gasto={g} />
+                  </div>
 
-                <div className="ng-detalles">
-                  <span>{CATEGORIAS[g.categoria] || g.categoria}</span>
-                  <time dateTime={g.fecha}>{fechaCorta(g.fecha)}</time>
-                  {g.mensual && (
-                    <span className="ng-mensual">
-                      <Repeat2 size={15} aria-hidden="true" />
-                      Cada mes
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="ng-gasto-valor">
-                {confirmar && <span>Valor anterior</span>}
-                <strong>{dinero(g.monto)}</strong>
-              </div>
-
-              <div className="ng-acciones">
-                {confirmar ? (
-                  <button
-                    type="button"
-                    className="ng-boton ng-primario"
-                    onClick={() => editar(g)}
-                    disabled={ocupado}
-                  >
-                    <Check size={18} aria-hidden="true" />
-                    Confirmar valor
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="ng-boton"
-                    onClick={() => cambiarPago(g)}
-                    disabled={ocupado}
-                    aria-label={`${g.pagado ? 'Marcar pendiente' : 'Marcar pagado'}: ${g.descripcion}`}
-                  >
-                    {g.pagado ? (
-                      <Clock3 size={17} aria-hidden="true" />
-                    ) : (
-                      <CircleCheck size={17} aria-hidden="true" />
+                  <div className="ng-detalles">
+                    <span>{CATEGORIAS[g.categoria] || g.categoria}</span>
+                    <time dateTime={g.fecha}>{fechaCorta(g.fecha)}</time>
+                    {g.mensual && (
+                      <span className="ng-mensual">
+                        <Repeat2 size={15} aria-hidden="true" />
+                        Cada mes
+                      </span>
                     )}
-                    {g.pagado ? 'Marcar pendiente' : 'Marcar pagado'}
-                  </button>
-                )}
+                  </div>
+                </div>
 
-                {g.foto && (
+                <div className="ng-gasto-valor">
+                  {confirmar && <span>Valor anterior</span>}
+                  <strong>{dinero(g.monto)}</strong>
+                </div>
+
+                <div className="ng-acciones">
+                  {confirmar ? (
+                    <button
+                      type="button"
+                      className="ng-boton ng-primario"
+                      onClick={() => editar(g)}
+                      disabled={ocupado}
+                    >
+                      <Check size={18} aria-hidden="true" />
+                      Confirmar valor
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="ng-boton"
+                      onClick={() => cambiarPago(g)}
+                      disabled={ocupado}
+                      aria-label={`${g.pagado ? 'Marcar pendiente' : 'Marcar pagado'}: ${g.descripcion}`}
+                    >
+                      {g.pagado ? (
+                        <Clock3 size={17} aria-hidden="true" />
+                      ) : (
+                        <CircleCheck size={17} aria-hidden="true" />
+                      )}
+                      {g.pagado ? 'Marcar pendiente' : 'Marcar pagado'}
+                    </button>
+                  )}
+
+                  {g.foto && (
+                    <button
+                      type="button"
+                      className="ng-boton"
+                      onClick={() => verFoto(g)}
+                      disabled={ocupado}
+                      aria-label={`Ver factura de ${g.descripcion}`}
+                    >
+                      <FileImage size={17} aria-hidden="true" />
+                      Ver factura
+                    </button>
+                  )}
+
+                  {!confirmar && (
+                    <button
+                      type="button"
+                      className="ng-boton"
+                      onClick={() => editar(g)}
+                      disabled={ocupado}
+                      aria-label={`Editar ${g.descripcion}`}
+                    >
+                      <Pencil size={17} aria-hidden="true" />
+                      Editar
+                    </button>
+                  )}
+
                   <button
                     type="button"
-                    className="ng-boton"
-                    onClick={() => verFoto(g)}
+                    className="ng-boton ng-quitar"
+                    onClick={() => quitar(g)}
                     disabled={ocupado}
-                    aria-label={`Ver factura de ${g.descripcion}`}
+                    aria-label={`Quitar ${g.descripcion}`}
                   >
-                    <FileImage size={17} aria-hidden="true" />
-                    Ver factura
+                    <Trash2 size={17} aria-hidden="true" />
+                    Quitar
                   </button>
-                )}
-
-                {!confirmar && (
-                  <button
-                    type="button"
-                    className="ng-boton"
-                    onClick={() => editar(g)}
-                    disabled={ocupado}
-                    aria-label={`Editar ${g.descripcion}`}
-                  >
-                    <Pencil size={17} aria-hidden="true" />
-                    Editar
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  className="ng-boton ng-quitar"
-                  onClick={() => quitar(g)}
-                  disabled={ocupado}
-                  aria-label={`Quitar ${g.descripcion}`}
-                >
-                  <Trash2 size={17} aria-hidden="true" />
-                  Quitar
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {!confirmar && pie}
+        </>
       )}
     </section>
   );

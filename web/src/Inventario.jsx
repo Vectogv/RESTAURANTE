@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api, CAMPO_PESOS, Dialogo, miles, pesos, useAviso, useConsulta } from './comun.jsx';
+import { usePaginas } from './Paginas.jsx';
 
 const SUGERIDAS = ['Carnes', 'Verduras y frutas', 'Granos y abarrotes', 'Lácteos', 'Bebidas', 'Utensilios de cocina', 'Aseo'];
 const TIPOS = { inicial: 'Inicial', compra: 'Compra', uso: 'Uso', daño: 'Daño o pérdida', conteo: 'Conteo' };
@@ -80,11 +81,14 @@ export default function Inventario() {
   const [conteo, setConteo] = useState(false);
   const [filtro, setFiltro] = useState('');
   const [aviso, avisar] = useAviso();
+  const lista = (d?.insumos || []).filter(i => !filtro || i.categoria === filtro);
+  const [visibles, pie] = usePaginas(lista, 20, filtro);
+  const movimientos = d?.movimientos || [];
+  const [movVisibles, pieMov] = usePaginas(movimientos, 10, 'mov');
   if (!d) return <main>{error ? error.message : 'Cargando…'}</main>;
   const listo = t => { setDlg(null); setConteo(false); recargar(); avisar(t); };
   const cerrar = () => setDlg(null);
   const quitar = async i => { if (!confirm(`¿Quitar ${i.nombre} del inventario?`)) return; try { await api(`/api/admin/insumo/${i.id}/quitar`, {}); listo('Artículo quitado'); } catch (e) { avisar(e.message, true); } };
-  const lista = d.insumos.filter(i => !filtro || i.categoria === filtro);
   return <main className="pila">{aviso}<div className="fila"><h1>Inventario</h1><div className="grupo-botones">
     {!conteo && d.insumos.length > 0 && <button onClick={() => setConteo(true)}>Hacer conteo</button>}<button className="primario" onClick={() => setDlg(['articulo', {}])}>Agregar artículo</button></div></div>
     {error && <p className="nota">{error.message}</p>}
@@ -93,12 +97,13 @@ export default function Inventario() {
         <div className="fila"><label>Categoría<select value={filtro} onChange={e => setFiltro(e.target.value)}><option value="">Todas</option>{[...new Set(d.insumos.map(i => i.categoria))].map(c => <option key={c}>{c}</option>)}</select></label>
           <span>Valor: <b className="num">{pesos(Math.round(lista.reduce((s, i) => s + i.cantidad * i.costo, 0)))}</b></span></div>
         <div className="desliza"><table className="tabla"><thead><tr><th>Artículo</th><th>Hay</th><th>Costo</th><th>Valor</th><th></th></tr></thead><tbody>
-          {lista.map(i => <tr key={i.id}><td><b>{i.nombre}</b><br /><span className="suave">{i.categoria}</span></td>
+          {visibles.map(i => <tr key={i.id}><td><b>{i.nombre}</b><br /><span className="suave">{i.categoria}</span></td>
             <td className="num">{cant(i.cantidad)} {i.unidad}{i.cantidad <= i.minimo && <div className="nota">Por acabarse</div>}</td><td className="num">${conComa(i.costo, 2)} COP</td><td className="num">{pesos(Math.round(i.cantidad * i.costo))}</td>
             <td className="num"><button onClick={() => setDlg(['compra', i])}>Compra</button> <button onClick={() => setDlg(['uso', i])}>Salida</button> <button onClick={() => setDlg(['articulo', i])}>Editar</button> <button className="peligro" onClick={() => quitar(i)}>Quitar</button></td></tr>)}
-        </tbody></table></div></section>}
-    {!conteo && d.movimientos.length > 0 && <section className="tarjeta desliza"><h2>Últimos movimientos</h2><table className="tabla"><thead><tr><th>Fecha</th><th>Artículo</th><th>Tipo</th><th>Cantidad</th><th>Valor</th></tr></thead><tbody>
-      {d.movimientos.map(m => <tr key={m.id}><td className="num">{m.creado.slice(0, 16)}</td><td>{m.nombre}{m.nota && <><br /><span className="suave">{m.nota}</span></>}</td><td>{TIPOS[m.tipo]}</td><td className="num">{m.cantidad > 0 && '+'}{cant(m.cantidad)} {m.unidad}</td><td className="num">{signo(m.valor)}</td></tr>)}</tbody></table></section>}
+        </tbody></table></div>
+        {pie}</section>}
+    {!conteo && movimientos.length > 0 && <section className="tarjeta desliza"><h2>Últimos movimientos</h2><table className="tabla"><thead><tr><th>Fecha</th><th>Artículo</th><th>Tipo</th><th>Cantidad</th><th>Valor</th></tr></thead><tbody>
+      {movVisibles.map(m => <tr key={m.id}><td className="num">{m.creado.slice(0, 16)}</td><td>{m.nombre}{m.nota && <><br /><span className="suave">{m.nota}</span></>}</td><td>{TIPOS[m.tipo]}</td><td className="num">{m.cantidad > 0 && '+'}{cant(m.cantidad)} {m.unidad}</td><td className="num">{signo(m.valor)}</td></tr>)}</tbody></table>{pieMov}</section>}
     {dlg?.[0] === 'articulo' && <Articulo i={dlg[1]} d={d} listo={listo} cerrar={cerrar} />}
       {(dlg?.[0] === 'compra' || dlg?.[0] === 'uso') && <Movimiento tipoInicial={dlg[0]} i={dlg[1]} listo={listo} cerrar={cerrar} />}</main>;
 }

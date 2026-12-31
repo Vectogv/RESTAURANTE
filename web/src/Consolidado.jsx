@@ -16,6 +16,7 @@ import {
   Wallet
 } from 'lucide-react';
 import { pesos, useConsulta } from './comun.jsx';
+import { usePaginas } from './Paginas.jsx';
 import { Alertas, BotonRetiro, Cancelados, PorRevisar } from './Control.jsx';
 import './flujo.css';
 import './negocio.css';
@@ -472,12 +473,13 @@ function Cierre({ c }) {
 }
 
 function Cierres({ cierres }) {
+  const [visibles, pie] = usePaginas(cierres, 5);
   return (
     <Seccion icono={History} titulo="Cierres del periodo" cantidad={cierres.length}
       ayuda="Cómo entregó la caja cada cajero, del cierre más reciente al más antiguo.">
       {cierres.length === 0
         ? <p className="ng-vacio">No se cerraron cajas en este periodo.</p>
-        : <ul className="ng-cierres">{cierres.map(c => <Cierre c={c} key={c.id} />)}</ul>}
+        : <><ul className="ng-cierres">{visibles.map(c => <Cierre c={c} key={c.id} />)}</ul>{pie}</>}
     </Seccion>
   );
 }

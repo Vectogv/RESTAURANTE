@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { api, CAMPO_PESOS, cuando, pesos, useAviso, useConsulta } from './comun.jsx';
 import { Cobro, duracion, useMinutos } from './PuntoVenta.jsx';
+import { usePaginas } from './Paginas.jsx';
 import { reducirFactura } from './Gastos.jsx';
 import './efectivo.css';
 
@@ -753,24 +754,27 @@ function ventasPorMedio(ventas) {
     .filter(g => g.metodo !== 'Tarjeta' || g.lista.length);
 }
 
+function GrupoVentas({ metodo, lista, total }) {
+  const [visibles, pie] = usePaginas(lista, 10, metodo);
+  const Icono = ICONOS_PAGO[metodo] || ReceiptText;
+  return (
+    <section className={`fc-medio-ventas fc-medio-${metodo.toLowerCase()}`} aria-label={`Ventas en ${metodo.toLowerCase()}`}>
+      <header>
+        <Icono size={20} aria-hidden="true" />
+        <h3>{metodo}</h3>
+        <strong>{importe(total)}</strong>
+      </header>
+      {lista.length
+        ? <><ul className="fc-lista-movimientos">{visibles.map(m => <Movimiento key={m.clave} movimiento={m} />)}</ul>{pie}</>
+        : <p className="fc-ayuda">Nada por {metodo.toLowerCase()} todavía.</p>}
+    </section>
+  );
+}
+
 function VentasPorMedio({ ventas }) {
   return (
     <div className="fc-medios-ventas">
-      {ventasPorMedio(ventas).map(({ metodo, lista, total }) => {
-        const Icono = ICONOS_PAGO[metodo] || ReceiptText;
-        return (
-          <section key={metodo} className={`fc-medio-ventas fc-medio-${metodo.toLowerCase()}`} aria-label={`Ventas en ${metodo.toLowerCase()}`}>
-            <header>
-              <Icono size={20} aria-hidden="true" />
-              <h3>{metodo}</h3>
-              <strong>{importe(total)}</strong>
-            </header>
-            {lista.length
-              ? <ul className="fc-lista-movimientos">{lista.map(m => <Movimiento key={m.clave} movimiento={m} />)}</ul>
-              : <p className="fc-ayuda">Nada por {metodo.toLowerCase()} todavía.</p>}
-          </section>
-        );
-      })}
+      {ventasPorMedio(ventas).map(g => <GrupoVentas key={g.metodo} {...g} />)}
     </div>
   );
 }
@@ -843,9 +847,8 @@ function Movimientos({ turno, otros = false, agregarRecibo }) {
   const [filtro, setFiltro] = useState('todos');
   const movimientos = movimientosTurno(turno).filter(m => !otros || m.tipo !== 'venta');
   const filtros = FILTROS.filter(([clave]) => !otros || clave !== 'venta');
-  const visibles = filtro === 'todos'
-    ? movimientos
-    : movimientos.filter(m => m.tipo === filtro);
+  const lista = filtro === 'todos' ? movimientos : movimientos.filter(m => m.tipo === filtro);
+  const [visibles, pie] = usePaginas(lista, 10, filtro);
 
   return (
     <section className="fc-panel fc-pila fc-movimientos">
@@ -868,12 +871,15 @@ function Movimientos({ turno, otros = false, agregarRecibo }) {
         </div>
       </div>
 
-      {filtro === 'venta' && visibles.length > 0 ? (
-        <VentasPorMedio ventas={visibles} />
-      ) : visibles.length > 0 ? (
-        <ul className="fc-lista-movimientos">
-          {visibles.map(m => <Movimiento key={m.clave} movimiento={m} agregarRecibo={agregarRecibo} />)}
-        </ul>
+      {filtro === 'venta' && lista.length > 0 ? (
+        <VentasPorMedio ventas={lista} />
+      ) : lista.length > 0 ? (
+        <>
+          <ul className="fc-lista-movimientos">
+            {visibles.map(m => <Movimiento key={m.clave} movimiento={m} agregarRecibo={agregarRecibo} />)}
+          </ul>
+          {pie}
+        </>
       ) : (
         <div className="fc-vacio fc-vacio-movimientos" role="status">
           <ReceiptText size={29} aria-hidden="true" />
@@ -1025,6 +1031,7 @@ function Comparacion({ banco = false, esperado, contado }) {
 }
 
 function Cierres({ cierres }) {
+  const [visibles, pie] = usePaginas(cierres, 5);
   return (
     <details className="fc-panel fc-historial">
       <summary>
@@ -1040,7 +1047,7 @@ function Cierres({ cierres }) {
         <p className="fc-ayuda fc-sin-cierres">Todavía no hay cierres hoy.</p>
       ) : (
         <div className="fc-lista-cierres">
-          {cierres.map(c => (
+          {visibles.map(c => (
             <article className="fc-cierre-anterior" key={c.id}>
               <div className="fc-datos-cierre">
                 <div>
@@ -1079,6 +1086,7 @@ function Cierres({ cierres }) {
               </div>
             </article>
           ))}
+          {pie}
         </div>
       )}
     </details>

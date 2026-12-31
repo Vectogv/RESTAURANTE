@@ -85,3 +85,8 @@ b.grande{font-size:1.6rem}.ticket.tarde{border-top-color:var(--rojo)}
 dialog{animation:aparece .2s ease-out}dialog::backdrop{animation:velo .2s ease-out}
 @keyframes aparece{from{opacity:0;transform:translateY(10px)}}@keyframes velo{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){dialog,dialog::backdrop{animation:none}}
+.paginas{display:flex;align-items:center;justify-content:center;gap:12px;padding:12px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.paginas button{min-height:44px;display:inline-flex;align-items:center;gap:.25rem}
+.ng-pagina .paginas,.fc-raiz .paginas{color:inherit}
+.ng-pagina .paginas button,.fc-raiz .paginas button{color:inherit;background:transparent;border-color:currentColor}
+@media print{.paginas{display:none!important}}
